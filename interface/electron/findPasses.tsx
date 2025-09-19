@@ -1,0 +1,158 @@
+import {
+    twoline2satrec,
+    degreesToRadians,
+    radiansToDegrees,
+    gstime,
+    propagate,
+    eciToEcf,
+    ecfToLookAngles,
+    SatRec,
+} from "satellite.js";
+
+// Observer location
+const OBSERVER_LAT = 45.5017; // Montreal
+const OBSERVER_LON = -73.5673;
+const OBSERVER_HEIGHT = 30; // meters
+
+interface TLEEntry {
+    name: string;
+    line1: string;
+    line2: string;
+}
+
+export async function upcomingPasses(tleData: TLEEntry[]) {
+    const now = new Date();
+    const allPasses: PassInfo[] = [];
+    const maxSearchMs = 24 * 60 * 60 * 1000; // 24 hours
+
+    for (const sat of tleData) {
+        const passes: PassInfo[] = await findPasses(
+            sat.name,
+            sat.line1,
+            sat.line2,
+            OBSERVER_LAT,
+            OBSERVER_LON,
+            OBSERVER_HEIGHT,
+            now,
+            maxSearchMs
+        );
+
+        if (passes.length === 0) {
+            console.log("No passes in next 24 hours.");
+            continue;
+        }
+
+        allPasses.push(...passes);
+    }
+    return allPasses.sort((a, b) => a.aos.getTime() - b.aos.getTime());
+}
+
+export interface PassInfo {
+    satName: string;       // Satellite name
+    aos: Date;             // Acquisition of Signal (rise)
+    maxElevTime: Date;     // Time of maximum elevation (coarse ~1 min)
+    maxElevation: number;  // Maximum elevation (degrees)
+    los: Date;             // Loss of Signal (set)
+    duration: number;      // Duration of the pass (seconds)
+}
+
+export async function findPasses(
+    satName: string,
+    tleLine1: string,
+    tleLine2: string,
+    latDeg: number,
+    lonDeg: number,
+    heightM: number,
+    startDate: Date,
+    maxSearchMs: number,
+): Promise<PassInfo[]> {
+    const satrec: SatRec = twoline2satrec(tleLine1, tleLine2);
+
+    const observer = {
+        latitude: degreesToRadians(latDeg),
+        longitude: degreesToRadians(lonDeg),
+        height: heightM / 1000, // km
+    };
+
+    const coarseStepMs = 60_000; // 1 minute coarse step
+    const endSearch = startDate.getTime() + maxSearchMs;
+
+    let t = new Date(startDate);
+    let prevElev = -90;
+    let aosApprox: Date | null = null;
+    let maxElev = -90;
+    let maxElevTime: Date | null = null;
+
+    const passes: PassInfo[] = [];
+
+    function elevationAt(time: Date): number {
+        const pv = propagate(satrec, time);
+        if (!pv?.position) return -90;
+        const gmst = gstime(time);
+        const positionEcf = eciToEcf(pv.position, gmst);
+        const look = ecfToLookAngles(observer, positionEcf);
+        return radiansToDegrees(look.elevation);
+    }
+
+    function refineTime(t1: Date, t2: Date, targetAbove: boolean): Date {
+        let start = t1.getTime();
+        let end = t2.getTime();
+        while (end - start > 1000) { // refine to ~1 second
+            const mid = new Date((start + end) / 2);
+            const elev = elevationAt(mid);
+            if ((elev > 0) === targetAbove) {
+                end = mid.getTime();
+            } else {
+                start = mid.getTime();
+            }
+        }
+        return new Date((start + end) / 2);
+    }
+
+    // --- Scan through next 24 hours ---
+    while (t.getTime() <= endSearch) {
+        const elev = elevationAt(t);
+
+        // detect rise
+        if (prevElev <= 0 && elev > 0 && !aosApprox) {
+            aosApprox = new Date(t);
+            maxElev = elev;
+            maxElevTime = new Date(t);
+        }
+
+        // track maximum elevation
+        if (aosApprox && elev > maxElev) {
+            maxElev = elev;
+            maxElevTime = new Date(t);
+        }
+
+        // detect set
+        if (aosApprox && prevElev > 0 && elev <= 0) {
+            const losApprox = new Date(t);
+
+            // refine AOS and LOS to 1 sec
+            const aos = refineTime(new Date(aosApprox.getTime() - coarseStepMs), aosApprox, true);
+            const los = refineTime(losApprox, new Date(losApprox.getTime() + coarseStepMs), false);
+            const duration = (los.getTime() - aos.getTime()) / 1000;
+
+            passes.push({
+                satName,
+                aos,
+                maxElevTime: maxElevTime!,
+                maxElevation: maxElev,
+                los,
+                duration,
+            });
+
+            // reset for next pass
+            aosApprox = null;
+            maxElev = -90;
+            maxElevTime = null;
+        }
+
+        prevElev = elev;
+        t = new Date(t.getTime() + coarseStepMs);
+    }
+
+    return passes;
+}
