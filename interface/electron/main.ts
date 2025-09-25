@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { connectSerial, disconnectSerial, isSerialConnected, listSerialPorts, moveMotors } from './serialControl';
+import { connectSerial, disconnectSerial, listSerialPorts, moveMotors } from './serialControl';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { upcomingPasses } from './findPasses';
@@ -19,6 +19,10 @@ export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist');
 process.env.VITE_PUBLIC = VITE_DEV_SERVER_URL ? path.join(process.env.APP_ROOT, 'public') : RENDERER_DIST;
 
 let win: BrowserWindow | null;
+
+export function getWindow() {
+  return win;
+}
 
 function createWindow() {
   win = new BrowserWindow({
@@ -64,7 +68,9 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('list-serial-ports', listSerialPorts);
   ipcMain.handle('move-motors', moveMotors);
-  ipcMain.handle('is-serial-connected', isSerialConnected);
+  ipcMain.on('serial-changed', (event, status) => {
+    win?.webContents.send('serial-changed', status);
+  });
   ipcMain.handle('connect-serial', connectSerial);
   ipcMain.handle('disconnect-serial', disconnectSerial);
 });

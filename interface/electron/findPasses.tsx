@@ -14,7 +14,7 @@ const OBSERVER_LAT = 45.5017; // Montreal
 const OBSERVER_LON = -73.5673;
 const OBSERVER_HEIGHT = 30; // meters
 
-interface TLEEntry {
+export interface TLEEntry {
     name: string;
     line1: string;
     line2: string;

@@ -1,4 +1,7 @@
+import { ipcMain } from 'electron';
 import { createRequire } from 'node:module'
+import { getWindow } from './main';
+import electron from 'vite-plugin-electron';
 const require = createRequire(import.meta.url)
 const { SerialPort } = require('serialport')
 
@@ -14,10 +17,10 @@ export async function listSerialPorts() {
     }
 }
 
-export function isSerialConnected() {
-    if (serialport) return true
-    else return false
-}
+setInterval(() => {
+    const status = serialport?.isOpen || false;
+    getWindow()?.webContents.send('serial-changed', status);
+}, 1000);
 
 export function connectSerial({ }, port: string) {
     serialport = new SerialPort({ path: port, baudRate: 9600 })

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
-import useGetSerialPorts from '../hooks/useGetSerialPorts'
 import { Button } from '@mui/material'
+import useGetSerialPorts from './useGetSerialPorts'
 
 type Props = {
     isSerialConnected: boolean
@@ -20,11 +20,20 @@ const SerialPortSelect = ({ isSerialConnected }: Props) => {
         }
     }
 
+    let portOptions = serialPorts.map(port => <option value={port.path} key={port.path}>{port.friendlyName}</option>)
+    if (portOptions.length === 0) {
+        portOptions = [<option value="" key="no-ports" disabled>No Ports Found</option>]
+    }
+
     return (
         <div className='mb-4'>
             <form onSubmit={handleConnect} >
-                <select className='bg-gray-800 p-2 rounded-lg mr-2' name="serialPort" id="serialPort">
-                    {serialPorts.map(port => <option value={port.path} key={port.path}>{port.friendlyName}</option>)}
+                <select
+                    className='bg-gray-800 p-2 rounded-lg mr-2'
+                    name="serialPort"
+                    id="serialPort"
+                >
+                    {portOptions}
                 </select>
                 <Button type='submit' variant='contained' color={isSerialConnected ? 'error' : 'primary'}>
                     {isSerialConnected ? 'Disconnect' : 'Connect'}

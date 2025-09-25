@@ -1,4 +1,4 @@
-import { Button } from '@mui/material'
+import { Button, Paper } from '@mui/material'
 import React, { useEffect, useState } from 'react'
 import SatPassRow from './SatPassRow'
 
@@ -14,11 +14,9 @@ const UpcomingPasses = (props: Props) => {
     }, [])
 
     return (
-        <>
-            <div className="flex justify-between">
-                <h2>Upcoming Passes</h2>
-            </div>
-            <div className="overflow-auto">
+        <div className='absolute top-4 left-4 w-72 text-white z-10'>
+            <h2 className='text-lg font-medium'>Upcoming Passes</h2>
+            <Paper className="overflow-auto max-h-60 p-2" style={{ backgroundColor: "#242424" }}>
                 <table className='w-full'>
                     <thead>
                         <tr className='p-1.5'>
@@ -38,8 +36,8 @@ const UpcomingPasses = (props: Props) => {
                         }
                     </tbody>
                 </table>
-            </div>
-        </>
+            </Paper>
+        </div>
     )
 }
 
