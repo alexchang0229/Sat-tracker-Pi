@@ -1,15 +1,16 @@
-import React, { useRef, } from "react";
+import React, { useRef } from "react";
 import Globe, { GlobeMethods } from "react-globe.gl";
 import useResizeMap from "./useResizeMap";
-
+import useMapSatellites from "./useMapSatellites";
 
 const WorldMap: React.FC = () => {
     const globeRef = useRef<GlobeMethods | undefined>(undefined);
     const globeContainerRef = useRef<HTMLDivElement | null>(null);
-
     let montreal = { lat: 45.5017, lng: -73.5673, label: "Montreal" }; // Montreal coords
 
     const { width, height } = useResizeMap({ globeContainerRef });
+
+    const { pathProps, satLabelProps } = useMapSatellites()
 
     return (
         <div
@@ -18,7 +19,10 @@ const WorldMap: React.FC = () => {
         >
             <Globe
                 ref={globeRef}
+                {...pathProps}
+                {...satLabelProps}
                 labelsData={[montreal]}
+                labelsTransitionDuration={0}
                 globeImageUrl="./earth-day.jpg"
                 backgroundImageUrl="./night-sky.png"
                 labelText="label"
