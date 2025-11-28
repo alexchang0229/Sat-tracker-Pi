@@ -14,8 +14,8 @@ const Settings = ({ isSerialConnected, isSettingsOpen, setIsSettingsOpen }: Prop
     const [tleStrings, setTleStrings] = useState<TLEEntry[]>([])
 
     useEffect(() => {
-        window.ipcRenderer.invoke('get-tles').then((tles: TLEEntry[]) => {
-            setTleStrings(tles)
+        window.ipcRenderer.invoke('get-config').then((config) => {
+            setTleStrings(config.satTLEs)
         })
     }, [])
 

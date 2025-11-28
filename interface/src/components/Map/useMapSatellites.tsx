@@ -22,8 +22,8 @@ const useMapSatellites = () => {
     }, []);
 
     useEffect(() => {
-        window.ipcRenderer.invoke('get-tles').then((tles) => {
-            setSatTLEs(tles);
+        window.ipcRenderer.invoke('get-config').then((config) => {
+            setSatTLEs(config.satTLEs);
         })
     }, [])
     // Propagate TLEs to get lat/lng/alt arrays

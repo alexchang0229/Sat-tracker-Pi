@@ -53,17 +53,20 @@ app.on('activate', () => {
   }
 });
 
+export function readConfigs() {
+  const filePath = join(__dirname, '../config.json');
+  const configData = JSON.parse(readFileSync(filePath, 'utf-8'));
+  return configData;
+}
+
 app.whenReady().then(() => {
   createWindow();
-  ipcMain.handle('get-tles', async () => {
-    const filePath = join(__dirname, '../tles.json');
-    const tleData = JSON.parse(readFileSync(filePath, 'utf-8'));
-    return tleData;
+  ipcMain.handle('get-config', async () => {
+    return readConfigs();
   });
   ipcMain.handle('upcoming-passes', async () => {
-    const filePath = join(__dirname, '../tles.json');
-    const tleData = JSON.parse(readFileSync(filePath, 'utf-8'));
-    const passes = await upcomingPasses(tleData);
+    const config = readConfigs();
+    const passes = await upcomingPasses(config.satTLEs);
     return passes;
   });
   ipcMain.handle('list-serial-ports', listSerialPorts);
