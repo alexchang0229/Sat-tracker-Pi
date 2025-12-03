@@ -1,16 +1,30 @@
-import { Button, Paper } from '@mui/material'
+import { Paper } from '@mui/material'
 import React, { useEffect, useState } from 'react'
 import SatPassRow from './SatPassRow'
+import { PassInfo } from '../../electron/findPasses'
 
-type Props = {}
 
-const UpcomingPasses = (props: Props) => {
-    const [satellitePasses, setSatellitePasses] = useState([])
+const UpcomingPasses = () => {
+    const [satellitePasses, setSatellitePasses] = useState<PassInfo[]>([])
 
     useEffect(() => {
+        // Initial fetch
         window.ipcRenderer.invoke('upcoming-passes').then((passes) => {
             setSatellitePasses(passes)
         })
+
+        // Listen for passes-changed events from main process
+        const handlePassesChanged = (_event: any, passes: any[]) => {
+            console.log('Received passes-changed event with', passes.length, 'passes');
+            setSatellitePasses(passes);
+        };
+
+        window.ipcRenderer.on('passes-changed', handlePassesChanged);
+
+        // Cleanup on unmount
+        return () => {
+            window.ipcRenderer.off('passes-changed', handlePassesChanged);
+        };
     }, [])
 
     return (
@@ -30,6 +44,7 @@ const UpcomingPasses = (props: Props) => {
                             ? satellitePasses.map((satPass, ind) =>
                                 <SatPassRow
                                     satPass={satPass}
+                                    showCountdown={ind < 3}
                                     key={ind} />
                             )
                             : null

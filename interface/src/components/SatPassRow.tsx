@@ -1,26 +1,69 @@
-import React from 'react'
+import { useEffect, useState } from 'react'
 import { PassInfo } from '../../electron/findPasses';
+import { DateTime, Duration } from 'luxon';
 
 type Props = {
     satPass: PassInfo
+    showCountdown?: boolean
 }
 
-const SatPassRow = ({ satPass }: Props) => {
-    let aosStr = new Date(satPass.aos).toLocaleString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'UTC',
-        hour12: false
-    })
-    let losStr = new Date(satPass.los).toLocaleString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'UTC',
-        hour12: false
-    })
+
+function formatDuration(duration: Duration, pattern: string): string {
+    if (duration.valueOf() < 0) {
+        return `-${duration.negate().toFormat(pattern)}`
+    } else {
+        return duration.toFormat(pattern)
+    }
+}
+
+const SatPassRow = ({ satPass, showCountdown = false }: Props) => {
+    const [aosCountdown, setAosCountdown] = useState<string>('');
+    const [losCountdown, setLosCountdown] = useState<string>('');
+
+    useEffect(() => {
+        if (!showCountdown) return;
+
+        const updateCountdowns = async (): Promise<void> => {
+            const timeStr = await window.ipcRenderer.invoke('get-current-time');
+            const now = DateTime.fromISO(timeStr);
+
+
+            const aosTime = DateTime.fromJSDate(new Date(satPass.aos));
+            const losTime = DateTime.fromJSDate(new Date(satPass.los));
+
+            // Calculate AOS countdown
+            const aosDiff = aosTime.diff(now);
+            setAosCountdown(formatDuration(aosDiff, "hh:mm:ss"));
+
+            // Calculate LOS countdown
+            const losDiff = losTime.diff(now);
+            setLosCountdown(formatDuration(losDiff, "hh:mm:ss"));
+        };
+
+        updateCountdowns();
+        const interval = setInterval(updateCountdowns, 1000);
+
+        return () => clearInterval(interval);
+    }, [satPass, showCountdown]);
+
+    const aosTime = DateTime.fromJSDate(new Date(satPass.aos));
+    const losTime = DateTime.fromJSDate(new Date(satPass.los));
+
+    const aosStr = aosTime.toFormat('HH:mm');
+    const losStr = losTime.toFormat('HH:mm');
 
     return (
-        <tr><td>{satPass.satName}</td><td className="text-center">{aosStr}</td><td className="text-center">{losStr}</td></tr>
+        <tr>
+            <td>{satPass.satName}</td>
+            <td className="text-center">
+                <div>{aosStr}</div>
+                {showCountdown && <div className="text-xs text-gray-400">{aosCountdown}</div>}
+            </td>
+            <td className="text-center">
+                <div>{losStr}</div>
+                {showCountdown && <div className="text-xs text-gray-400">{losCountdown}</div>}
+            </td>
+        </tr>
     )
 }
 

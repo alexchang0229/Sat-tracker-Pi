@@ -1,4 +1,4 @@
-import { readConfigs } from './main';
+import { broadcastPassesChanged, readConfigs } from './main';
 import { upcomingPasses, PassInfo, TLEEntry } from './findPasses';
 import { moveMotors } from './serialControl';
 import { currentTime } from './timeUtils';
@@ -74,6 +74,7 @@ async function takePass(passInfo: PassInfo) {
             console.log(`\n Pass complete: ${passInfo.satName}\n`);
             if (trackingInterval) clearInterval(trackingInterval);
             moveMotors({ az: 0, el: 30 });
+            broadcastPassesChanged()
             scheduleNextPass(); // Schedule the next pass
             return;
         }

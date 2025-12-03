@@ -61,6 +61,16 @@ export function readConfigs() {
   return configData;
 }
 
+/**
+ * Broadcasts updated upcoming passes to all renderer processes
+ */
+export async function broadcastPassesChanged() {
+  const config = readConfigs();
+  const passes = await upcomingPasses(config.satTLEs);
+  win?.webContents.send('passes-changed', passes);
+  console.log('Broadcast passes-changed event with', passes.length, 'passes');
+}
+
 // Re-export currentTime for use in other modules
 export { currentTime };
 
