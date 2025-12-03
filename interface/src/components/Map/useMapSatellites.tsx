@@ -8,18 +8,12 @@ import {
     degreesLong
 } from "satellite.js";
 import { TLEEntry } from "../../../electron/findPasses";
-import { DateTime } from "luxon";
+import { useCurrentTime } from "../../hooks/useCurrentTime";
 
 
 const useMapSatellites = () => {
     const [satTLEs, setSatTLEs] = useState<TLEEntry[]>([]);
-    const [now, setNow] = useState(DateTime.utc());
-
-    // Update current time every second
-    useEffect(() => {
-        const id = setInterval(() => setNow(DateTime.utc()), 1000);
-        return () => clearInterval(id);
-    }, []);
+    const now = useCurrentTime();
 
     useEffect(() => {
         window.ipcRenderer.invoke('get-config').then((config) => {

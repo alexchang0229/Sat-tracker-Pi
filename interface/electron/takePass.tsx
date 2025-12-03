@@ -1,0 +1,160 @@
+import { readConfigs } from './main';
+import { upcomingPasses, PassInfo, TLEEntry } from './findPasses';
+import { moveMotors } from './serialControl';
+import {
+    twoline2satrec,
+    degreesToRadians,
+    radiansToDegrees,
+    gstime,
+    propagate,
+    eciToEcf,
+    ecfToLookAngles,
+} from 'satellite.js';
+import { DateTime } from 'luxon';
+
+// Time simulation state - initialized on first call
+let startRealTime: DateTime | null = null;
+let startSimTime: DateTime | null = null;
+
+/**
+ * Returns the current time based on config.json settings.
+ * If useSimulatedTime is true, returns simulated time starting from simulatedStartDate.
+ * If useSimulatedTime is false, returns real time (DateTime.now()).
+ */
+export function currentTime(): DateTime {
+    const config = readConfigs();
+
+    if (!config.time || !config.time.useSimulatedTime) {
+        // Use real time
+        return DateTime.now();
+    }
+
+    // Use simulated time
+    if (!startRealTime || !startSimTime) {
+        // Initialize simulation on first call
+        startRealTime = DateTime.now();
+        startSimTime = DateTime.fromISO(config.time.simulatedStartDate, { zone: 'utc' });
+    }
+
+    const elapsedMs = DateTime.now().diff(startRealTime).milliseconds;
+    return startSimTime.plus({ milliseconds: elapsedMs });
+}
+
+let nextPassTimeout: NodeJS.Timeout | null = null;
+let trackingInterval: NodeJS.Timeout | null = null;
+
+/**
+ * Calculates azimuth and elevation for a satellite at the given time
+ */
+function calculateAzEl(tle: TLEEntry, stationLat: number, stationLon: number, stationHeight: number, time: Date): { az: number; el: number } {
+    const satrec = twoline2satrec(tle.line1, tle.line2);
+    const observer = {
+        latitude: degreesToRadians(stationLat),
+        longitude: degreesToRadians(stationLon),
+        height: stationHeight / 1000, // km
+    };
+
+    const pv = propagate(satrec, time);
+    if (!pv?.position) {
+        return { az: 0, el: 0 };
+    }
+
+    const gmst = gstime(time);
+    const positionEcf = eciToEcf(pv.position, gmst);
+    const lookAngles = ecfToLookAngles(observer, positionEcf);
+
+    const azimuth = radiansToDegrees(lookAngles.azimuth);
+    const elevation = radiansToDegrees(lookAngles.elevation);
+
+    return { az: azimuth, el: elevation };
+}
+
+/**
+ * Executes during a satellite pass, tracking it in real-time
+ */
+async function takePass(passInfo: PassInfo) {
+    console.log(`\n Starting pass: ${passInfo.satName}`);
+    console.log(`   AOS: ${passInfo.aos.toISOString()}`);
+    console.log(`   LOS: ${passInfo.los.toISOString()}`);
+    console.log(`   Max Elevation: ${passInfo.maxElevation.toFixed(1)}\n`);
+
+    const config = readConfigs();
+    const station = config.station;
+
+    // Find the TLE for this satellite
+    const satTLE = config.satTLEs.find((tle: TLEEntry) => tle.name === passInfo.satName);
+    if (!satTLE) {
+        console.error(`TLE not found for ${passInfo.satName}`);
+        scheduleNextPass(); // Schedule next pass anyway
+        return;
+    }
+
+    // Track the satellite every second until LOS
+    trackingInterval = setInterval(() => {
+        const now = currentTime().toJSDate();
+
+        // Check if pass is over
+        if (now >= passInfo.los) {
+            console.log(`\n✅ Pass complete: ${passInfo.satName}\n`);
+            if (trackingInterval) clearInterval(trackingInterval);
+            scheduleNextPass(); // Schedule the next pass
+            return;
+        }
+
+        // Calculate current azimuth and elevation
+        const { az, el } = calculateAzEl(
+            satTLE,
+            station.lat,
+            station.lon,
+            station.height,
+            now
+        );
+
+        // Move motors to point at satellite
+        moveMotors({ az: Math.round(az * 10) / 10, el: Math.round(el * 10) / 10 });
+
+        console.log(`[${now.toISOString()}] ${passInfo.satName}: Az=${az.toFixed(1)} El=${el.toFixed(1)}`);
+    }, 1000); // Update every second
+}
+
+/**
+ * Finds the next satellite pass and schedules it
+ */
+export async function scheduleNextPass() {
+    // Clear any existing scheduled pass
+    if (nextPassTimeout) {
+        clearTimeout(nextPassTimeout);
+        nextPassTimeout = null;
+    }
+
+    const config = readConfigs();
+    const passes = await upcomingPasses(config.satTLEs);
+
+    if (passes.length === 0) {
+        console.log('No upcoming passes found in the next 24 hours.');
+        // Retry in 1 hour
+        nextPassTimeout = setTimeout(() => scheduleNextPass(), 60 * 60 * 1000);
+        return;
+    }
+
+    const nextPass = passes[0];
+    const now = currentTime().toJSDate();
+    const timeUntilAOS = nextPass.aos.getTime() - now.getTime();
+
+    console.log(`\nNext pass scheduled:`);
+    console.log(`   Satellite: ${nextPass.satName}`);
+    console.log(`   AOS: ${nextPass.aos.toISOString()}`);
+    console.log(`   Max Elevation: ${nextPass.maxElevation.toFixed(1)}`);
+    console.log(`   Duration: ${nextPass.duration.toFixed(0)} seconds`);
+    console.log(`   Starting in: ${(timeUntilAOS / 1000 / 60).toFixed(1)} minutes\n`);
+
+    if (timeUntilAOS <= 0) {
+        // Pass is happening now or has already started
+        takePass(nextPass);
+    } else {
+        // Schedule the pass to start at AOS
+        nextPassTimeout = setTimeout(() => {
+            takePass(nextPass);
+        }, timeUntilAOS);
+    }
+}

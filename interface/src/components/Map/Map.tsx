@@ -2,6 +2,7 @@ import React, { useRef } from "react";
 import Globe, { GlobeMethods } from "react-globe.gl";
 import useResizeMap from "./useResizeMap";
 import useMapSatellites from "./useMapSatellites";
+import TimeDisplay from "./TimeDisplay";
 
 const WorldMap: React.FC = () => {
     const globeRef = useRef<GlobeMethods | undefined>(undefined);
@@ -31,6 +32,7 @@ const WorldMap: React.FC = () => {
                 width={width}
                 height={height}
             />
+            <TimeDisplay />
         </div>
     );
 };

@@ -6,6 +6,7 @@ import { connectSerial, disconnectSerial, listSerialPorts, moveMotors } from './
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { upcomingPasses } from './findPasses';
+import { scheduleNextPass, currentTime } from './takePass';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -59,6 +60,9 @@ export function readConfigs() {
   return configData;
 }
 
+// Re-export currentTime for use in other modules
+export { currentTime };
+
 app.whenReady().then(() => {
   createWindow();
   ipcMain.handle('get-config', async () => {
@@ -76,4 +80,11 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('connect-serial', connectSerial);
   ipcMain.handle('disconnect-serial', disconnectSerial);
+  ipcMain.handle('schedule-next-pass', scheduleNextPass);
+  ipcMain.handle('get-current-time', () => {
+    return currentTime().toISO();
+  });
+
+  // Start automated satellite tracking on app startup
+  scheduleNextPass();
 });

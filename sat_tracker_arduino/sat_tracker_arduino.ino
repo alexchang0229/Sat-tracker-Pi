@@ -22,6 +22,11 @@ AccelStepper stepperEL = AccelStepper(MotorInterfaceType, ELmotorPin1, ELmotorPi
 float oneTurn = 4096;
 float maxSpeed = 600.0;
 float maxAccel = 180.0;
+float elOffsetDegrees = 30.0;  // Elevation home position offset in degrees
+
+// Non-blocking serial reading
+String commandBuffer = "";
+const int MAX_COMMAND_LENGTH = 32;
 
 void setup() {
   // put your setup code here, to run once:
@@ -63,9 +68,19 @@ void setup() {
 
   // Home elevation //
   stepperEL.runToNewPosition(1300);
-  stepperEL.setCurrentPosition(0); 
+  stepperEL.setCurrentPosition(0);
   stepperEL.runToNewPosition(-450);
-  stepperEL.setCurrentPosition(0); 
+  // Set current position to offset (home position = 30 degrees elevation)
+  long elOffsetSteps = (elOffsetDegrees / 360.0) * oneTurn;
+  stepperEL.setCurrentPosition(-elOffsetSteps);
+
+  #ifdef DEBUG
+  Serial.print("EL motor homed at ");
+  Serial.print(elOffsetDegrees);
+  Serial.print(" degrees offset (");
+  Serial.print(elOffsetSteps);
+  Serial.println(" steps)");
+  #endif 
 
   digitalWrite(AZmotorPin1, LOW);
   digitalWrite(AZmotorPin2, LOW);
@@ -78,55 +93,83 @@ void setup() {
   digitalWrite(ELmotorPin4, LOW);
 }
 
-void loop() {
- if (Serial.available()) {
-    String input = Serial.readStringUntil('\n');
-    input.trim();
-    
-    int index = 0;
-    while (index < input.length()) {
-      char motor = input.charAt(index);
+/**
+ * Process a complete command string
+ */
+void processCommand(String input) {
+  input.trim();
+
+  int index = 0;
+  while (index < input.length()) {
+    char motor = input.charAt(index);
+    index++;
+    if (index >= input.length() || (!isDigit(input.charAt(index)) && input.charAt(index) != '-' && input.charAt(index) != '.')) {
+      #ifdef DEBUG
+      Serial.println("Invalid input format. Use 'A<angle>B<angle>'");
+      #endif
+      return;
+    }
+
+    int angleStart = index;
+    while (index < input.length() && (isDigit(input.charAt(index)) || input.charAt(index) == '-' || input.charAt(index) == '.')) {
       index++;
-      if (index >= input.length() || (!isDigit(input.charAt(index)) && input.charAt(index) != '-')) {
-        #ifdef DEBUG
-        Serial.println("Invalid input format. Use 'A<angle>B<angle>'");
-        #endif
-        return;
+    }
+
+    float angle = input.substring(angleStart, index).toFloat();
+    long steps = (angle / 360.0) * oneTurn;
+
+    if (motor == 'A' || motor == 'a') {
+      stepperAZ.moveTo(steps);
+      #ifdef DEBUG
+      Serial.print("Moving AZ motor to ");
+      Serial.print(angle);
+      Serial.println(" degrees");
+      #endif
+    } else if (motor == 'B' || motor == 'b') {
+      stepperEL.moveTo(-steps);
+      #ifdef DEBUG
+      Serial.print("Moving EL motor to ");
+      Serial.print(angle);
+      Serial.println(" degrees");
+      #endif
+    } else {
+      #ifdef DEBUG
+      Serial.println("Invalid motor selection. Use 'A' for AZ or 'B' for EL.");
+      #endif
+    }
+  }
+}
+
+void loop() {
+  // Non-blocking serial reading
+  while (Serial.available() > 0) {
+    char c = Serial.read();
+
+    if (c == '\n' || c == '\r') {
+      // Complete command received
+      if (commandBuffer.length() > 0) {
+        processCommand(commandBuffer);
+        commandBuffer = "";
       }
-
-      int angleStart = index;
-      while (index < input.length() && (isDigit(input.charAt(index)) || input.charAt(index) == '-')) {
-        index++;
-      }
-
-      int angle = input.substring(angleStart, index).toInt();
-      long steps = (angle / 360.0) * oneTurn;
-
-      if (motor == 'A' || motor == 'a') {
-        stepperAZ.move(steps);
-        #ifdef DEBUG
-        Serial.print("Moving AZ motor by ");
-        Serial.print(angle);
-        Serial.println(" degrees");
-        #endif
-      } else if (motor == 'B' || motor == 'b') {
-        stepperEL.move(steps);
-        #ifdef DEBUG
-        Serial.print("Moving EL motor by ");
-        Serial.print(angle);
-        Serial.println(" degrees");
-        #endif
+    } else {
+      // Build up command buffer
+      if (commandBuffer.length() < MAX_COMMAND_LENGTH) {
+        commandBuffer += c;
       } else {
+        // Buffer overflow - clear and start over
         #ifdef DEBUG
-        Serial.println("Invalid motor selection. Use 'A' for AZ or 'B' for EL.");
+        Serial.println("Command too long, buffer cleared");
         #endif
+        commandBuffer = "";
       }
     }
   }
 
-  // Update motor positions
+  // Update motor positions - runs continuously without blocking
   stepperAZ.run();
   stepperEL.run();
+
+  // Turn off coils when motors reach target
   if(stepperAZ.distanceToGo() == 0){
     digitalWrite(AZmotorPin1, LOW);
     digitalWrite(AZmotorPin2, LOW);

@@ -8,11 +8,7 @@ import {
     ecfToLookAngles,
     SatRec,
 } from "satellite.js";
-
-// Observer location
-const OBSERVER_LAT = 45.5017; // Montreal
-const OBSERVER_LON = -73.5673;
-const OBSERVER_HEIGHT = 30; // meters
+import { currentTime, readConfigs } from "./main";
 
 export interface TLEEntry {
     name: string;
@@ -21,7 +17,9 @@ export interface TLEEntry {
 }
 
 export async function upcomingPasses(tleData: TLEEntry[]) {
-    const now = new Date();
+    const now = currentTime().toJSDate();
+    const config = readConfigs();
+    const station = config.station;
     const allPasses: PassInfo[] = [];
     const maxSearchMs = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -30,9 +28,9 @@ export async function upcomingPasses(tleData: TLEEntry[]) {
             sat.name,
             sat.line1,
             sat.line2,
-            OBSERVER_LAT,
-            OBSERVER_LON,
-            OBSERVER_HEIGHT,
+            station.lat,
+            station.lon,
+            station.height,
             now,
             maxSearchMs
         );

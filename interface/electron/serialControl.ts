@@ -1,11 +1,11 @@
 import { ipcMain } from 'electron';
 import { createRequire } from 'node:module'
 import { getWindow } from './main';
-import electron from 'vite-plugin-electron';
 const require = createRequire(import.meta.url)
 const { SerialPort } = require('serialport')
 
 var serialport: import('serialport').SerialPort | undefined = undefined;
+let serialBuffer: string = '';
 
 export async function listSerialPorts() {
     try {
@@ -23,16 +23,41 @@ setInterval(() => {
 }, 1000);
 
 export function connectSerial({ }, port: string) {
-    serialport = new SerialPort({ path: port, baudRate: 9600 })
+    const newPort = new SerialPort({ path: port, baudRate: 9600 })
+
+    newPort.on('data', (data: Buffer) => {
+        serialBuffer += data.toString();
+
+        // Check if we have complete messages (newline-terminated)
+        let newlineIndex;
+        while ((newlineIndex = serialBuffer.indexOf('\n')) !== -1) {
+            const message = serialBuffer.substring(0, newlineIndex).trim();
+            serialBuffer = serialBuffer.substring(newlineIndex + 1);
+
+            if (message.length > 0) {
+                console.log('Arduino:', message);
+            }
+        }
+    });
+
+    newPort.on('error', (err: Error) => {
+        console.error('Serial port error:', err.message);
+    });
+
+    serialport = newPort;
 }
 
 export function disconnectSerial() {
     if (serialport) {
         serialport.close();
         serialport = undefined;
+        serialBuffer = '';
     }
 }
 
-export function moveMotors({ }, args: { az: number, el: number }) {
-    serialport?.write(`a${args.az}b${args.el}`)
+export function moveMotors({ az, el }: { az: number, el: number }) {
+    if (!serialport?.isOpen) return;
+    const command = `a${az}b${el}\n`;
+    console.log(command)
+    serialport.write(command)
 }
