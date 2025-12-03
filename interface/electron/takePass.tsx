@@ -1,6 +1,7 @@
 import { readConfigs } from './main';
 import { upcomingPasses, PassInfo, TLEEntry } from './findPasses';
 import { moveMotors } from './serialControl';
+import { currentTime } from './timeUtils';
 import {
     twoline2satrec,
     degreesToRadians,
@@ -10,35 +11,6 @@ import {
     eciToEcf,
     ecfToLookAngles,
 } from 'satellite.js';
-import { DateTime } from 'luxon';
-
-// Time simulation state - initialized on first call
-let startRealTime: DateTime | null = null;
-let startSimTime: DateTime | null = null;
-
-/**
- * Returns the current time based on config.json settings.
- * If useSimulatedTime is true, returns simulated time starting from simulatedStartDate.
- * If useSimulatedTime is false, returns real time (DateTime.now()).
- */
-export function currentTime(): DateTime {
-    const config = readConfigs();
-
-    if (!config.time || !config.time.useSimulatedTime) {
-        // Use real time
-        return DateTime.now();
-    }
-
-    // Use simulated time
-    if (!startRealTime || !startSimTime) {
-        // Initialize simulation on first call
-        startRealTime = DateTime.now();
-        startSimTime = DateTime.fromISO(config.time.simulatedStartDate, { zone: 'utc' });
-    }
-
-    const elapsedMs = DateTime.now().diff(startRealTime).milliseconds;
-    return startSimTime.plus({ milliseconds: elapsedMs });
-}
 
 let nextPassTimeout: NodeJS.Timeout | null = null;
 let trackingInterval: NodeJS.Timeout | null = null;
@@ -89,20 +61,25 @@ async function takePass(passInfo: PassInfo) {
         return;
     }
 
+    // Track azimuth offset for smooth wrap-around handling
+    let azimuthOffset = 0;
+    let previousRawAz: number | null = null;
+
     // Track the satellite every second until LOS
     trackingInterval = setInterval(() => {
         const now = currentTime().toJSDate();
 
         // Check if pass is over
         if (now >= passInfo.los) {
-            console.log(`\n✅ Pass complete: ${passInfo.satName}\n`);
+            console.log(`\n Pass complete: ${passInfo.satName}\n`);
             if (trackingInterval) clearInterval(trackingInterval);
+            moveMotors({ az: 0, el: 30 });
             scheduleNextPass(); // Schedule the next pass
             return;
         }
 
         // Calculate current azimuth and elevation
-        const { az, el } = calculateAzEl(
+        const { az: rawAz, el } = calculateAzEl(
             satTLE,
             station.lat,
             station.lon,
@@ -110,11 +87,31 @@ async function takePass(passInfo: PassInfo) {
             now
         );
 
-        // Move motors to point at satellite
-        moveMotors({ az: Math.round(az * 10) / 10, el: Math.round(el * 10) / 10 });
+        // Handle azimuth wrap-around for smooth tracking
+        let adjustedAz = rawAz;
+        if (previousRawAz !== null) {
+            const delta = rawAz - previousRawAz;
+            // Detect wrap-around: if azimuth jumps by more than 180 degrees
+            if (delta > 170) {
+                // Crossed from 359° to 0° (going backwards)
+                azimuthOffset -= 360;
+            } else if (delta < -170) {
+                // Crossed from 0° to 359° (going forwards)
+                azimuthOffset += 360;
+            }
+        }
 
-        console.log(`[${now.toISOString()}] ${passInfo.satName}: Az=${az.toFixed(1)} El=${el.toFixed(1)}`);
-    }, 1000); // Update every second
+        adjustedAz = rawAz + azimuthOffset;
+        previousRawAz = rawAz;
+
+        // Move motors to point at satellite (round to 0.5 degree steps)
+        moveMotors({
+            az: Math.round(adjustedAz * 2) / 2,
+            el: Math.round(el * 2) / 2
+        });
+
+        console.log(`[${now.toISOString()}] ${passInfo.satName}: Az=${adjustedAz.toFixed(1)}  El=${el.toFixed(1)}`);
+    }, 200); // Update period
 }
 
 /**

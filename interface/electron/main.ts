@@ -2,11 +2,12 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { connectSerial, disconnectSerial, listSerialPorts, moveMotors } from './serialControl';
+import { connectSerial, disconnectSerial, listSerialPorts } from './serialControl';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { upcomingPasses } from './findPasses';
-import { scheduleNextPass, currentTime } from './takePass';
+import { scheduleNextPass } from './takePass';
+import { currentTime } from './timeUtils';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -74,7 +75,6 @@ app.whenReady().then(() => {
     return passes;
   });
   ipcMain.handle('list-serial-ports', listSerialPorts);
-  ipcMain.handle('move-motors', moveMotors);
   ipcMain.on('serial-changed', (event, status) => {
     win?.webContents.send('serial-changed', status);
   });
