@@ -2,6 +2,7 @@ import { broadcastPassesChanged, readConfigs } from './main';
 import { upcomingPasses, PassInfo, TLEEntry } from './findPasses';
 import { moveMotors } from './serialControl';
 import { currentTime } from './timeUtils';
+import { getSatellites } from './satelliteManager';
 import {
     twoline2satrec,
     degreesToRadians,
@@ -54,7 +55,8 @@ async function takePass(passInfo: PassInfo) {
     const station = config.station;
 
     // Find the TLE for this satellite
-    const satTLE = config.satTLEs.find((tle: TLEEntry) => tle.name === passInfo.satName);
+    const satellites = getSatellites();
+    const satTLE = satellites.find((tle: TLEEntry) => tle.name === passInfo.satName);
     if (!satTLE) {
         console.error(`TLE not found for ${passInfo.satName}`);
         scheduleNextPass(); // Schedule next pass anyway
@@ -125,8 +127,8 @@ export async function scheduleNextPass() {
         nextPassTimeout = null;
     }
 
-    const config = readConfigs();
-    const passes = await upcomingPasses(config.satTLEs);
+    const satellites = getSatellites();
+    const passes = await upcomingPasses(satellites);
 
     if (passes.length === 0) {
         console.log('No upcoming passes found in the next 24 hours.');

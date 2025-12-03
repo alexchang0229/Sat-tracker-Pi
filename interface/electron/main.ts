@@ -8,6 +8,7 @@ import { join } from 'path';
 import { upcomingPasses } from './findPasses';
 import { scheduleNextPass } from './takePass';
 import { currentTime } from './timeUtils';
+import { addSatellite, getSatellites, saveConfig } from './satelliteManager';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -43,6 +44,8 @@ function createWindow() {
 }
 
 app.on('window-all-closed', () => {
+  // Save satellite cache to config.json before quitting
+  saveConfig();
   if (process.platform !== 'darwin') {
     app.quit();
     win = null;
@@ -65,8 +68,8 @@ export function readConfigs() {
  * Broadcasts updated upcoming passes to all renderer processes
  */
 export async function broadcastPassesChanged() {
-  const config = readConfigs();
-  const passes = await upcomingPasses(config.satTLEs);
+  const satellites = getSatellites();
+  const passes = await upcomingPasses(satellites);
   win?.webContents.send('passes-changed', passes);
   console.log('Broadcast passes-changed event with', passes.length, 'passes');
 }
@@ -77,11 +80,16 @@ export { currentTime };
 app.whenReady().then(() => {
   createWindow();
   ipcMain.handle('get-config', async () => {
-    return readConfigs();
+    const config = readConfigs();
+    // Return config with in-memory satellites instead of file satellites
+    return {
+      ...config,
+      satTLEs: getSatellites()
+    };
   });
   ipcMain.handle('upcoming-passes', async () => {
-    const config = readConfigs();
-    const passes = await upcomingPasses(config.satTLEs);
+    const satellites = getSatellites();
+    const passes = await upcomingPasses(satellites);
     return passes;
   });
   ipcMain.handle('list-serial-ports', listSerialPorts);
@@ -93,6 +101,13 @@ app.whenReady().then(() => {
   ipcMain.handle('schedule-next-pass', scheduleNextPass);
   ipcMain.handle('get-current-time', () => {
     return currentTime().toISO();
+  });
+  ipcMain.handle('add-satellite', async (_event, satelliteId: string) => {
+    return await addSatellite(satelliteId);
+  });
+  ipcMain.handle('save-config', async () => {
+    saveConfig();
+    return { success: true };
   });
 
   // Start automated satellite tracking on app startup

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react'
 import { TLEEntry } from '../../../electron/findPasses'
 import SerialPortSelect from './SerialPortSelect'
 import SatCard from './SatCard'
+import AddSatellite from './AddSatellite'
 
 type Props = {
     isSerialConnected: boolean
@@ -13,10 +14,14 @@ type Props = {
 const Settings = ({ isSerialConnected, isSettingsOpen, setIsSettingsOpen }: Props) => {
     const [tleStrings, setTleStrings] = useState<TLEEntry[]>([])
 
-    useEffect(() => {
+    const loadConfig = () => {
         window.ipcRenderer.invoke('get-config').then((config) => {
             setTleStrings(config.satTLEs)
         })
+    }
+
+    useEffect(() => {
+        loadConfig()
     }, [])
 
     return (
@@ -35,6 +40,7 @@ const Settings = ({ isSerialConnected, isSettingsOpen, setIsSettingsOpen }: Prop
             }}>
                 <h2>Settings</h2>
                 <SerialPortSelect isSerialConnected={isSerialConnected} />
+                <AddSatellite onSatelliteAdded={loadConfig} />
                 <table className='w-full mt-4'>
                     <thead>
                         <tr className='p-1.5'>
