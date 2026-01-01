@@ -12,7 +12,7 @@ export const useCurrentTime = () => {
         const updateTime = async () => {
             try {
                 const timeISO = await window.ipcRenderer.invoke('get-current-time');
-                const dt = DateTime.fromISO(timeISO);
+                const dt = DateTime.fromISO(timeISO, { zone: "UTC" });
                 setCurrentTime(dt);
             } catch (error) {
                 console.error('Error fetching current time:', error);

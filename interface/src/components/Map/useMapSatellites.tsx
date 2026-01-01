@@ -16,9 +16,23 @@ const useMapSatellites = () => {
     const now = useCurrentTime();
 
     useEffect(() => {
+        // Load initial satellites
         window.ipcRenderer.invoke('get-config').then((config) => {
             setSatTLEs(config.satTLEs);
         })
+
+        // Listen for satellites-changed events from main process
+        const handleSatellitesChanged = (_event: any, satellites: TLEEntry[]) => {
+            console.log('Received satellites-changed event with', satellites.length, 'satellites');
+            setSatTLEs(satellites);
+        };
+
+        window.ipcRenderer.on('satellites-changed', handleSatellitesChanged);
+
+        // Cleanup listener on unmount
+        return () => {
+            window.ipcRenderer.off('satellites-changed', handleSatellitesChanged);
+        };
     }, [])
     // Propagate TLEs to get lat/lng/alt arrays
     function computeOrbit(satTLE: TLEEntry, minutes = 20, stepSec = 60) {

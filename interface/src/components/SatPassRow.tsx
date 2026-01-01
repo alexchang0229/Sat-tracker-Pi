@@ -28,8 +28,8 @@ const SatPassRow = ({ satPass, showCountdown = false }: Props) => {
             const now = DateTime.fromISO(timeStr);
 
 
-            const aosTime = DateTime.fromJSDate(new Date(satPass.aos));
-            const losTime = DateTime.fromJSDate(new Date(satPass.los));
+            const aosTime = DateTime.fromJSDate(new Date(satPass.aos), { zone: 'utc' });
+            const losTime = DateTime.fromJSDate(new Date(satPass.los), { zone: 'utc' });
 
             // Calculate AOS countdown
             const aosDiff = aosTime.diff(now);
@@ -46,8 +46,8 @@ const SatPassRow = ({ satPass, showCountdown = false }: Props) => {
         return () => clearInterval(interval);
     }, [satPass, showCountdown]);
 
-    const aosTime = DateTime.fromJSDate(new Date(satPass.aos));
-    const losTime = DateTime.fromJSDate(new Date(satPass.los));
+    const aosTime = DateTime.fromJSDate(new Date(satPass.aos), { zone: 'utc' });
+    const losTime = DateTime.fromJSDate(new Date(satPass.los), { zone: 'utc' });
 
     const aosStr = aosTime.toFormat('HH:mm');
     const losStr = losTime.toFormat('HH:mm');

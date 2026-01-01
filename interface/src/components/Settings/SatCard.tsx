@@ -1,9 +1,16 @@
-import React from 'react'
+import React, { useState } from 'react'
+import { IconButton, Tooltip } from '@mui/material'
+import DeleteIcon from '@mui/icons-material/Delete'
 import { TLEEntry } from '../../../electron/findPasses'
 
-type Props = { tleEntry: TLEEntry }
+type Props = {
+    tleEntry: TLEEntry
+    onDelete: () => void
+}
 
-const SatCard = ({ tleEntry }: Props) => {
+const SatCard = ({ tleEntry, onDelete }: Props) => {
+    const [deleting, setDeleting] = useState(false)
+
     let satID = tleEntry.line1.slice(2, 7)
     const y = parseInt(tleEntry.line1.slice(18, 20), 10);
     const d = parseFloat(tleEntry.line1.slice(20, 32));
@@ -12,11 +19,42 @@ const SatCard = ({ tleEntry }: Props) => {
     date.setUTCDate(Math.floor(d));
     const epochDate = date.toISOString().slice(0, 10);
 
+    const handleDelete = async () => {
+        setDeleting(true)
+        try {
+            const result = await window.ipcRenderer.invoke('delete-satellite', tleEntry.name)
+            if (result.success) {
+                onDelete()
+            }
+        } catch (error) {
+            console.error('Error deleting satellite:', error)
+        } finally {
+            setDeleting(false)
+        }
+    }
+
     return (
         <tr>
             <td>{satID}</td>
             <td>{tleEntry.name}</td>
             <td>{epochDate}</td>
+            <td>
+                <Tooltip title="Delete satellite">
+                    <IconButton
+                        size="small"
+                        onClick={handleDelete}
+                        disabled={deleting}
+                        sx={{
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            '&:hover': {
+                                color: '#f44336'
+                            }
+                        }}
+                    >
+                        <DeleteIcon fontSize="small" />
+                    </IconButton>
+                </Tooltip>
+            </td>
         </tr>
     )
 }

@@ -8,7 +8,7 @@ import { join } from 'path';
 import { upcomingPasses } from './findPasses';
 import { scheduleNextPass } from './takePass';
 import { currentTime } from './timeUtils';
-import { addSatellite, getSatellites, saveConfig } from './satelliteManager';
+import { addSatellite, getSatellites, saveConfig, updateAllTLEs, deleteSatellite } from './satelliteManager';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -65,6 +65,15 @@ export function readConfigs() {
 }
 
 /**
+ * Broadcasts updated satellites to all renderer processes
+ */
+export function broadcastSatellitesChanged() {
+  const satellites = getSatellites();
+  win?.webContents.send('satellites-changed', satellites);
+  console.log('Broadcast satellites-changed event with', satellites.length, 'satellites');
+}
+
+/**
  * Broadcasts updated upcoming passes to all renderer processes
  */
 export async function broadcastPassesChanged() {
@@ -104,6 +113,12 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('add-satellite', async (_event, satelliteId: string) => {
     return await addSatellite(satelliteId);
+  });
+  ipcMain.handle('update-all-tles', async () => {
+    return await updateAllTLEs();
+  });
+  ipcMain.handle('delete-satellite', async (_event, satelliteName: string) => {
+    return await deleteSatellite(satelliteName);
   });
   ipcMain.handle('save-config', async () => {
     saveConfig();

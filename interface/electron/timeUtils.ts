@@ -23,17 +23,17 @@ export function currentTime(): DateTime {
     const config = readConfigs();
 
     if (!config.time || !config.time.useSimulatedTime) {
-        // Use real time
-        return DateTime.now();
+        // Use real time in UTC
+        return DateTime.utc();
     }
 
     // Use simulated time
     if (!startRealTime || !startSimTime) {
         // Initialize simulation on first call
-        startRealTime = DateTime.now();
-        startSimTime = DateTime.fromISO(config.time.simulatedStartDate, { zone: 'utc' });
+        startRealTime = DateTime.utc();
+        startSimTime = DateTime.fromISO(config.time.simulatedStartDate);
     }
 
-    const elapsedMs = DateTime.now().diff(startRealTime).milliseconds;
+    const elapsedMs = DateTime.utc().diff(startRealTime).milliseconds;
     return startSimTime.plus({ milliseconds: elapsedMs * SIMULATED_TIME_SPEED });
 }

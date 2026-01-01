@@ -1,9 +1,10 @@
-import { Modal, Paper } from '@mui/material'
+import { Modal, Paper, Button } from '@mui/material'
 import React, { useEffect, useState } from 'react'
 import { TLEEntry } from '../../../electron/findPasses'
 import SerialPortSelect from './SerialPortSelect'
 import SatCard from './SatCard'
 import AddSatellite from './AddSatellite'
+import { useRefetchTLEs } from './useRefetchTLEs'
 
 type Props = {
     isSerialConnected: boolean
@@ -19,6 +20,8 @@ const Settings = ({ isSerialConnected, isSettingsOpen, setIsSettingsOpen }: Prop
             setTleStrings(config.satTLEs)
         })
     }
+
+    const { loading, error, successMessage, handleRefetchTLEs } = useRefetchTLEs(loadConfig)
 
     useEffect(() => {
         loadConfig()
@@ -41,17 +44,37 @@ const Settings = ({ isSerialConnected, isSettingsOpen, setIsSettingsOpen }: Prop
                 <h2>Settings</h2>
                 <SerialPortSelect isSerialConnected={isSerialConnected} />
                 <AddSatellite onSatelliteAdded={loadConfig} />
-                <table className='w-full mt-4'>
+                <div className='mt-4 mb-2'>
+                    <div className='flex justify-between items-center'>
+                        <h3 className='text-lg'>Satellites</h3>
+                        <Button
+                            variant="contained"
+                            size="small"
+                            onClick={handleRefetchTLEs}
+                            disabled={loading}
+                        >
+                            {loading ? 'Updating...' : 'Refetch TLE'}
+                        </Button>
+                    </div>
+                    {error && (
+                        <div className='text-red-500 text-sm mt-1'>{error}</div>
+                    )}
+                    {successMessage && (
+                        <div className='text-green-500 text-sm mt-1'>{successMessage}</div>
+                    )}
+                </div>
+                <table className='w-full'>
                     <thead>
                         <tr className='p-1.5'>
                             <th className='text-left'>Satellite ID</th>
                             <th className='text-left'>Name</th>
                             <th className='text-left'>Epoch</th>
+                            <th className='text-left'>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {tleStrings.length
-                            ? tleStrings.map((tle) => <SatCard key={tle.line1} tleEntry={tle} />)
+                            ? tleStrings.map((tle) => <SatCard key={tle.line1} tleEntry={tle} onDelete={loadConfig} />)
                             : null
                         }
                     </tbody>

@@ -3,7 +3,7 @@ import { writeFileSync } from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { readConfigs, broadcastPassesChanged } from './main';
+import { readConfigs, broadcastPassesChanged, broadcastSatellitesChanged } from './main';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -106,12 +106,96 @@ export async function addSatellite(satelliteId: string): Promise<{ success: bool
       satellites.push(tleData);
     }
 
-    // Broadcast updated passes (using in-memory data)
+    // Broadcast updated satellites and passes (using in-memory data)
+    broadcastSatellitesChanged();
     await broadcastPassesChanged();
 
     return { success: true };
   } catch (error) {
     console.error('Error adding satellite:', error);
     return { success: false, error: 'Failed to fetch TLE from CelesTrak' };
+  }
+}
+
+/**
+ * Extracts NORAD satellite ID from TLE line 1
+ * @param line1 TLE line 1
+ * @returns NORAD satellite ID
+ */
+function extractSatelliteId(line1: string): string {
+  // NORAD ID is in columns 3-7 of line 1
+  return line1.substring(2, 7).trim();
+}
+
+/**
+ * Updates all existing satellites with fresh TLE data from CelesTrak
+ * @returns Success/error result object with counts
+ */
+export async function updateAllTLEs(): Promise<{ success: boolean; updated: number; failed: number; errors: string[] }> {
+  const satellites = getSatellites();
+  const errors: string[] = [];
+  let updated = 0;
+  let failed = 0;
+
+  for (let i = 0; i < satellites.length; i++) {
+    const satellite = satellites[i];
+    const satelliteId = extractSatelliteId(satellite.line1);
+
+    try {
+      const tleData = await fetchTLEFromCelesTrak(satelliteId);
+
+      if (tleData) {
+        satellites[i] = tleData;
+        updated++;
+      } else {
+        failed++;
+        errors.push(`${satellite.name}: TLE not found or invalid`);
+      }
+    } catch (error) {
+      failed++;
+      errors.push(`${satellite.name}: Failed to fetch TLE`);
+      console.error(`Error updating satellite ${satellite.name}:`, error);
+    }
+  }
+
+  // Broadcast updated satellites and passes if any satellites were updated
+  if (updated > 0) {
+    broadcastSatellitesChanged();
+    await broadcastPassesChanged();
+  }
+
+  return {
+    success: updated > 0,
+    updated,
+    failed,
+    errors
+  };
+}
+
+/**
+ * Deletes a satellite from the in-memory cache
+ * @param satelliteName Name of the satellite to delete
+ * @returns Success/error result object
+ */
+export async function deleteSatellite(satelliteName: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const satellites = getSatellites();
+    const index = satellites.findIndex((sat: any) => sat.name === satelliteName);
+
+    if (index === -1) {
+      return { success: false, error: 'Satellite not found' };
+    }
+
+    // Remove satellite from array
+    satellites.splice(index, 1);
+
+    // Broadcast updated satellites and passes
+    broadcastSatellitesChanged();
+    await broadcastPassesChanged();
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error deleting satellite:', error);
+    return { success: false, error: 'Failed to delete satellite' };
   }
 }
