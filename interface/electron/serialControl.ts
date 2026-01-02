@@ -58,6 +58,5 @@ export function disconnectSerial() {
 export function moveMotors({ az, el }: { az: number, el: number }) {
     if (!serialport?.isOpen) return;
     const command = `a${az}b${el}\n`;
-    console.log(command)
     serialport.write(command)
 }

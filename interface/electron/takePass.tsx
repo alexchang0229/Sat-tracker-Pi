@@ -64,7 +64,7 @@ async function takePass(passInfo: PassInfo) {
     }
 
     // Calculate initial azimuth at AOS to determine offset
-    const { az: initialAz } = calculateAzEl(
+    const { az: initialAz, el: initialEl } = calculateAzEl(
         satTLE,
         station.lat,
         station.lon,
@@ -76,6 +76,14 @@ async function takePass(passInfo: PassInfo) {
     // If pass starts between 180° and 360°, subtract 360° so we get there the short instead of the long way round
     let azimuthOffset = initialAz >= 180 ? -360 : 0;
     let previousRawAz: number | null = null;
+
+    // Move motors to initial position (1 min before AOS)
+    const initialAzAdjusted = initialAz + azimuthOffset;
+    moveMotors({
+        az: Math.round(initialAzAdjusted * 10) / 10,
+        el: Math.round(initialEl * 10) / 10
+    });
+    console.log(`Positioning for AOS: Az=${initialAzAdjusted.toFixed(1)}° El=${initialEl.toFixed(1)}°`);
 
     // Track the satellite every second until LOS
     trackingInterval = setInterval(() => {
@@ -117,13 +125,13 @@ async function takePass(passInfo: PassInfo) {
         adjustedAz = rawAz + azimuthOffset;
         previousRawAz = rawAz;
 
-        // Move motors to point at satellite (round to 0.5 degree steps)
+        // Move motors to point at satellite 
         moveMotors({
-            az: Math.round(adjustedAz * 2) / 2,
-            el: Math.round(el * 2) / 2
+            az: Math.round(adjustedAz * 10) / 10,
+            el: Math.round(el * 10) / 10
         });
 
-        console.log(`[${now.toISOString()}] ${passInfo.satName}: Az=${adjustedAz.toFixed(1)}  El=${el.toFixed(1)}`);
+        console.log(`[${now.toISOString()}] ${passInfo.satName}: Az=${adjustedAz.toFixed(1)}  El=${el.toFixed(1)} \r`);
     }, 200); // Update period
 }
 
@@ -153,9 +161,13 @@ export async function scheduleNextPass() {
     const now = currentTime().toJSDate();
     const timeUntilAOS = nextPass.aos.getTime() - now.getTime();
 
+    // Start positioning 1 minute before AOS
+    const prepTime = 60 * 1000; // 1 minute in milliseconds
+    const timeUntilPrep = timeUntilAOS - prepTime;
+
     // Adjust timeout based on simulated time speed
     const timeSpeed = getTimeSpeed();
-    const realTimeUntilAOS = timeUntilAOS / timeSpeed;
+    const realTimeUntilPrep = timeUntilPrep / timeSpeed;
 
     console.log(`\nNext pass scheduled:`);
     console.log(`   Satellite: ${nextPass.satName}`);
@@ -163,19 +175,20 @@ export async function scheduleNextPass() {
     console.log(`   Max Elevation: ${nextPass.maxElevation.toFixed(1)}`);
     console.log(`   Duration: ${nextPass.duration.toFixed(0)} seconds`);
     console.log(`   Starting in: ${(timeUntilAOS / 1000 / 60).toFixed(1)} minutes (simulated)`);
+    console.log(`   Positioning 1 min before AOS`);
     if (timeSpeed !== 1.0) {
-        console.log(`   Real-time wait: ${(realTimeUntilAOS / 1000 / 60).toFixed(1)} minutes (${timeSpeed}x speed)\n`);
+        console.log(`   Real-time wait: ${(realTimeUntilPrep / 1000 / 60).toFixed(1)} minutes (${timeSpeed}x speed)\n`);
     } else {
         console.log('');
     }
 
-    if (timeUntilAOS <= 0) {
-        // Pass is happening now or has already started
+    if (timeUntilPrep <= 0) {
+        // Pass is happening now or prep time has already started
         takePass(nextPass);
     } else {
-        // Schedule the pass to start at AOS (adjusted for time speed)
+        // Schedule the pass to start 1 min before AOS (adjusted for time speed)
         nextPassTimeout = setTimeout(() => {
             takePass(nextPass);
-        }, realTimeUntilAOS);
+        }, realTimeUntilPrep);
     }
 }
