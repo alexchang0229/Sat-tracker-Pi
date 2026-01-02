@@ -13,6 +13,22 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+@keyframes pulse-slow {
+
+  0%,
+  100% {
+    background-color: rgba(34, 197, 94, 0.2);
+  }
+
+  50% {
+    background-color: rgba(34, 197, 94, 0.4);
+  }
+}
+
+.animate-pulse-slow {
+  animation: pulse-slow 3s ease-in-out infinite;
+}
+
 a {
   font-weight: 500;
   color: #646cff;

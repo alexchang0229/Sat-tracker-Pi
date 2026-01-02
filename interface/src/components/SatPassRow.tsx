@@ -10,15 +10,16 @@ type Props = {
 
 function formatDuration(duration: Duration, pattern: string): string {
     if (duration.valueOf() < 0) {
-        return `-${duration.negate().toFormat(pattern)}`
+        return duration.negate().toFormat(pattern)
     } else {
-        return duration.toFormat(pattern)
+        return "-" + duration.toFormat(pattern)
     }
 }
 
 const SatPassRow = ({ satPass, showCountdown = false }: Props) => {
     const [aosCountdown, setAosCountdown] = useState<string>('');
     const [losCountdown, setLosCountdown] = useState<string>('');
+    const [isActive, setIsActive] = useState<boolean>(false);
 
     useEffect(() => {
         if (!showCountdown) return;
@@ -30,6 +31,10 @@ const SatPassRow = ({ satPass, showCountdown = false }: Props) => {
 
             const aosTime = DateTime.fromJSDate(new Date(satPass.aos), { zone: 'utc' });
             const losTime = DateTime.fromJSDate(new Date(satPass.los), { zone: 'utc' });
+
+            // Check if pass is currently active
+            const active = now >= aosTime && now <= losTime;
+            setIsActive(active);
 
             // Calculate AOS countdown
             const aosDiff = aosTime.diff(now);
@@ -53,7 +58,7 @@ const SatPassRow = ({ satPass, showCountdown = false }: Props) => {
     const losStr = losTime.toFormat('HH:mm:ss');
 
     return (
-        <tr>
+        <tr className={isActive ? 'animate-pulse-slow' : ''}>
             <td>{satPass.satName}</td>
             <td className="text-center">
                 <div>{aosStr}</div>

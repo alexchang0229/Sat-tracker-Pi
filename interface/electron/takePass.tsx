@@ -127,8 +127,8 @@ async function takePass(passInfo: PassInfo) {
 
         // Move motors to point at satellite 
         moveMotors({
-            az: Math.round(adjustedAz * 10) / 10,
-            el: Math.round(el * 10) / 10
+            az: Math.round(adjustedAz * 100) / 100,
+            el: Math.round(el * 100) / 100
         });
 
         console.log(`[${now.toISOString()}] ${passInfo.satName}: Az=${adjustedAz.toFixed(1)}  El=${el.toFixed(1)} \r`);

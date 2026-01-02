@@ -88,15 +88,8 @@ void setup() {
   Serial.println("READY");
 #endif
 
-  digitalWrite(AZmotorPin1, LOW);
-  digitalWrite(AZmotorPin2, LOW);
-  digitalWrite(AZmotorPin3, LOW);
-  digitalWrite(AZmotorPin4, LOW);
-
-  digitalWrite(ELmotorPin1, LOW);
-  digitalWrite(ELmotorPin2, LOW);
-  digitalWrite(ELmotorPin3, LOW);
-  digitalWrite(ELmotorPin4, LOW);
+  stepperAZ.disableOutputs();
+  stepperEL.disableOutputs();
 }
 
 /**
@@ -166,16 +159,10 @@ void loop() {
     motorsEnabled = false;
     // Turn off coils when motors are disabled or have reached target
     if (!motorsEnabled || stepperAZ.distanceToGo() == 0) {
-      digitalWrite(AZmotorPin1, LOW);
-      digitalWrite(AZmotorPin2, LOW);
-      digitalWrite(AZmotorPin3, LOW);
-      digitalWrite(AZmotorPin4, LOW);
+      stepperAZ.disableOutputs();
     }
     if (!motorsEnabled || stepperEL.distanceToGo() == 0) {
-      digitalWrite(ELmotorPin1, LOW);
-      digitalWrite(ELmotorPin2, LOW);
-      digitalWrite(ELmotorPin3, LOW);
-      digitalWrite(ELmotorPin4, LOW);
+      stepperEL.disableOutputs();
     }
   }
 }
