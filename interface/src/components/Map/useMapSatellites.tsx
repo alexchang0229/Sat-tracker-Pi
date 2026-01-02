@@ -81,7 +81,7 @@ const useMapSatellites = () => {
             return el;
         }
     }
-    return { pathProps, satLabelProps }
+    return { pathProps, satLabelProps, satTLEs }
 }
 
 export default useMapSatellites
