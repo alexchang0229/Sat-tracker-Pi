@@ -63,8 +63,18 @@ async function takePass(passInfo: PassInfo) {
         return;
     }
 
+    // Calculate initial azimuth at AOS to determine offset
+    const { az: initialAz } = calculateAzEl(
+        satTLE,
+        station.lat,
+        station.lon,
+        station.height,
+        passInfo.aos
+    );
+
     // Track azimuth offset for smooth wrap-around handling
-    let azimuthOffset = 0;
+    // If pass starts between 180° and 360°, subtract 360° so we get there the short instead of the long way round
+    let azimuthOffset = initialAz >= 180 ? -360 : 0;
     let previousRawAz: number | null = null;
 
     // Track the satellite every second until LOS
