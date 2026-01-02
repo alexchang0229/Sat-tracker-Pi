@@ -1,7 +1,7 @@
 import { broadcastPassesChanged, readConfigs } from './main';
 import { upcomingPasses, PassInfo, TLEEntry } from './findPasses';
 import { moveMotors } from './serialControl';
-import { currentTime } from './timeUtils';
+import { currentTime, getTimeSpeed } from './timeUtils';
 import { getSatellites } from './satelliteManager';
 import {
     twoline2satrec,
@@ -132,8 +132,10 @@ export async function scheduleNextPass() {
 
     if (passes.length === 0) {
         console.log('No upcoming passes found in the next 24 hours.');
-        // Retry in 1 hour
-        nextPassTimeout = setTimeout(() => scheduleNextPass(), 60 * 60 * 1000);
+        // Retry in 1 hour (adjusted for time speed)
+        const timeSpeed = getTimeSpeed();
+        const realRetryTime = (60 * 60 * 1000) / timeSpeed;
+        nextPassTimeout = setTimeout(() => scheduleNextPass(), realRetryTime);
         return;
     }
 
@@ -141,20 +143,29 @@ export async function scheduleNextPass() {
     const now = currentTime().toJSDate();
     const timeUntilAOS = nextPass.aos.getTime() - now.getTime();
 
+    // Adjust timeout based on simulated time speed
+    const timeSpeed = getTimeSpeed();
+    const realTimeUntilAOS = timeUntilAOS / timeSpeed;
+
     console.log(`\nNext pass scheduled:`);
     console.log(`   Satellite: ${nextPass.satName}`);
     console.log(`   AOS: ${nextPass.aos.toISOString()}`);
     console.log(`   Max Elevation: ${nextPass.maxElevation.toFixed(1)}`);
     console.log(`   Duration: ${nextPass.duration.toFixed(0)} seconds`);
-    console.log(`   Starting in: ${(timeUntilAOS / 1000 / 60).toFixed(1)} minutes\n`);
+    console.log(`   Starting in: ${(timeUntilAOS / 1000 / 60).toFixed(1)} minutes (simulated)`);
+    if (timeSpeed !== 1.0) {
+        console.log(`   Real-time wait: ${(realTimeUntilAOS / 1000 / 60).toFixed(1)} minutes (${timeSpeed}x speed)\n`);
+    } else {
+        console.log('');
+    }
 
     if (timeUntilAOS <= 0) {
         // Pass is happening now or has already started
         takePass(nextPass);
     } else {
-        // Schedule the pass to start at AOS
+        // Schedule the pass to start at AOS (adjusted for time speed)
         nextPassTimeout = setTimeout(() => {
             takePass(nextPass);
-        }, timeUntilAOS);
+        }, realTimeUntilAOS);
     }
 }

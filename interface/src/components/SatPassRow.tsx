@@ -49,8 +49,8 @@ const SatPassRow = ({ satPass, showCountdown = false }: Props) => {
     const aosTime = DateTime.fromJSDate(new Date(satPass.aos), { zone: 'utc' });
     const losTime = DateTime.fromJSDate(new Date(satPass.los), { zone: 'utc' });
 
-    const aosStr = aosTime.toFormat('HH:mm');
-    const losStr = losTime.toFormat('HH:mm');
+    const aosStr = aosTime.toFormat('HH:mm:ss');
+    const losStr = losTime.toFormat('HH:mm:ss');
 
     return (
         <tr>
