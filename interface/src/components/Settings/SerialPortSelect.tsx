@@ -20,7 +20,7 @@ const SerialPortSelect = ({ isSerialConnected }: Props) => {
         }
     }
 
-    let portOptions = serialPorts.map(port => <option value={port.path} key={port.path}>{port.friendlyName}</option>)
+    let portOptions = serialPorts.map(port => <option value={port.path} key={port.path}>{port.friendlyName ? port.friendlyName : port.path}</option>)
     if (portOptions.length === 0) {
         portOptions = [<option value="" key="no-ports" disabled>No Ports Found</option>]
     }
