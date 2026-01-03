@@ -6,15 +6,8 @@ import { PassInfo } from '../../electron/findPasses'
 
 const UpcomingPasses = () => {
     const [satellitePasses, setSatellitePasses] = useState<PassInfo[]>([])
-    const [minElevation, setMinElevation] = useState<number>(5)
 
     useEffect(() => {
-        // Fetch config for min elevation
-        window.ipcRenderer.invoke('get-config').then((config) => {
-            const minElev = config.station?.minElevation ?? 5;
-            setMinElevation(minElev);
-        });
-
         // Initial fetch
         window.ipcRenderer.invoke('upcoming-passes').then((passes) => {
             setSatellitePasses(passes)
@@ -35,7 +28,6 @@ const UpcomingPasses = () => {
     }, [])
 
     // Filter passes based on minimum elevation
-    const filteredPasses = satellitePasses.filter(pass => pass.maxElevation >= minElevation);
 
     return (
         <div className='absolute top-4 left-4 w-72 text-white z-10'>
@@ -50,8 +42,8 @@ const UpcomingPasses = () => {
                         </tr>
                     </thead>
                     <tbody>
-                        {filteredPasses.length
-                            ? filteredPasses.map((satPass, ind) =>
+                        {satellitePasses.length
+                            ? satellitePasses.map((satPass, ind) =>
                                 <SatPassRow
                                     satPass={satPass}
                                     showCountdown={ind < 3}

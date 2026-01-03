@@ -65,7 +65,7 @@ export async function findPasses(
     maxSearchMs: number,
 ): Promise<PassInfo[]> {
     const satrec: SatRec = twoline2satrec(tleLine1, tleLine2);
-
+    const config = readConfigs();
     const observer = {
         latitude: degreesToRadians(latDeg),
         longitude: degreesToRadians(lonDeg),
@@ -132,15 +132,16 @@ export async function findPasses(
             const aos = refineTime(new Date(aosApprox.getTime() - coarseStepMs), aosApprox, true);
             const los = refineTime(losApprox, new Date(losApprox.getTime() + coarseStepMs), false);
             const duration = (los.getTime() - aos.getTime()) / 1000;
-
-            passes.push({
-                satName,
-                aos,
-                maxElevTime: maxElevTime!,
-                maxElevation: maxElev,
-                los,
-                duration,
-            });
+            if (maxElev > config.station.minElevation) {
+                passes.push({
+                    satName,
+                    aos,
+                    maxElevTime: maxElevTime!,
+                    maxElevation: maxElev,
+                    los,
+                    duration,
+                });
+            }
 
             // reset for next pass
             aosApprox = null;

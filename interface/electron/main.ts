@@ -5,10 +5,30 @@ import path from 'node:path';
 import { connectSerial, disconnectSerial, listSerialPorts } from './serialControl';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { upcomingPasses } from './findPasses';
+import { upcomingPasses, TLEEntry } from './findPasses';
 import { scheduleNextPass } from './takePass';
 import { currentTime } from './timeUtils';
 import { addSatellite, getSatellites, saveConfig, updateAllTLEs, deleteSatellite } from './satelliteManager';
+
+export interface TimeConfig {
+  useSimulatedTime: boolean;
+  simulatedStartDate: string;
+  simulatedTimeSpeed: number;
+}
+
+export interface StationConfig {
+  name: string;
+  lat: number;
+  lon: number;
+  height: number;
+  minElevation: number;
+}
+
+export interface ConfigData {
+  time: TimeConfig;
+  station: StationConfig;
+  satTLEs: TLEEntry[];
+}
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -58,13 +78,13 @@ app.on('activate', () => {
   }
 });
 
-export function readConfigs() {
+export function readConfigs(): ConfigData {
   // In production, config.json is in extraResources (process.resourcesPath)
   // In development, it's in the interface directory
   const filePath = app.isPackaged
     ? join(process.resourcesPath, 'config.json')
     : join(__dirname, '../config.json');
-  const configData = JSON.parse(readFileSync(filePath, 'utf-8'));
+  const configData = JSON.parse(readFileSync(filePath, 'utf-8')) as ConfigData;
   return configData;
 }
 
