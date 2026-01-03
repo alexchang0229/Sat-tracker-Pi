@@ -3,6 +3,7 @@ import { writeFileSync } from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { app } from 'electron';
 import { readConfigs, broadcastPassesChanged, broadcastSatellitesChanged } from './main';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -52,7 +53,11 @@ async function fetchTLEFromCelesTrak(satelliteId: string): Promise<{ name: strin
  * Saves updated config to config.json
  */
 function saveConfigToFile(config: any) {
-  const filePath = join(__dirname, '../config.json');
+  // In production, config.json is in extraResources (process.resourcesPath)
+  // In development, it's in the interface directory
+  const filePath = app.isPackaged
+    ? join(process.resourcesPath, 'config.json')
+    : join(__dirname, '../config.json');
   writeFileSync(filePath, JSON.stringify(config, null, 4), 'utf-8');
 }
 

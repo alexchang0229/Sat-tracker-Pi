@@ -59,7 +59,11 @@ app.on('activate', () => {
 });
 
 export function readConfigs() {
-  const filePath = join(__dirname, '../config.json');
+  // In production, config.json is in extraResources (process.resourcesPath)
+  // In development, it's in the interface directory
+  const filePath = app.isPackaged
+    ? join(process.resourcesPath, 'config.json')
+    : join(__dirname, '../config.json');
   const configData = JSON.parse(readFileSync(filePath, 'utf-8'));
   return configData;
 }
