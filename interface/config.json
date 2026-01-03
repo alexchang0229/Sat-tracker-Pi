@@ -1,8 +1,8 @@
 {
     "time": {
         "useSimulatedTime": false,
-        "simulatedStartDate": "2025-11-28T22:54:00.000Z",
-        "simulatedTimeSpeed": 1.0
+        "simulatedStartDate": "2026-01-02T04:30:00.000Z",
+        "simulatedTimeSpeed": 2.5
     },
     "station": {
         "name": "Montreal",
