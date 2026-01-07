@@ -98,10 +98,13 @@ const useMapSatellites = () => {
                 // Find the satellite TLE for this label
                 const satTLE = satTLEs.find(sat => sat.name === d.label);
                 if (!satTLE) return;
-
-                // Close any existing bubble
+                // Close any existing bubble and clear its interval
                 const existingBubble = document.getElementById('sat-info-bubble');
-                if (existingBubble) existingBubble.remove();
+                if (existingBubble) {
+                    const existingInterval = (existingBubble as any).__updateInterval;
+                    if (existingInterval) clearInterval(existingInterval);
+                    existingBubble.remove();
+                }
 
                 // Create info bubble
                 const bubble = document.createElement('div');
@@ -185,8 +188,23 @@ const useMapSatellites = () => {
                         e.stopPropagation();
                         clearInterval(updateInterval);
                         bubble.remove();
+                        document.removeEventListener('click', outsideClickHandler);
                     };
                 }
+
+                // Click outside handler
+                const outsideClickHandler = (e: MouseEvent) => {
+                    if (!bubble.contains(e.target as Node) && !el.contains(e.target as Node)) {
+                        clearInterval(updateInterval);
+                        bubble.remove();
+                        document.removeEventListener('click', outsideClickHandler);
+                    }
+                };
+
+                // Add listener after a short delay to prevent immediate closure from the current click
+                setTimeout(() => {
+                    document.addEventListener('click', outsideClickHandler);
+                }, 0);
             };
             return el;
         }
