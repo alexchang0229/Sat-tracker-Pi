@@ -27,12 +27,8 @@ const useMapSatellites = () => {
             setSatTLEs(satellites);
         };
 
-        window.ipcRenderer.on('satellites-changed', handleSatellitesChanged);
-
-        // Cleanup listener on unmount
-        return () => {
-            window.ipcRenderer.off('satellites-changed', handleSatellitesChanged);
-        };
+        // Unsubscribe on unmount
+        return window.ipcRenderer.on('satellites-changed', handleSatellitesChanged);
     }, [])
     // Propagate TLEs to get lat/lng/alt arrays
     function computeOrbit(satTLE: TLEEntry, minutes = 20, stepSec = 60) {
@@ -78,7 +74,7 @@ const useMapSatellites = () => {
 
     let satLabelProps = {
         htmlElementsData: satPathData.map((path, idx) => {
-            const p = path.at(-1);
+            const p = path[path.length - 1];
             if (!p) return undefined;
             const speed = calculateSpeed(satTLEs[idx]);
             return { lat: p[0], lng: p[1], alt: p[2], label: p[3], speed };
@@ -88,7 +84,7 @@ const useMapSatellites = () => {
         htmlAltitude: (d: any) => d.alt,
         htmlElement: (d: any) => {
             const el = document.createElement('div');
-            el.innerHTML = d.label;
+            el.textContent = d.label;
             el.style.color = d.color;
             el.style.width = `${d.size}px`;
             el.style.transition = 'opacity 250ms';
@@ -127,7 +123,7 @@ const useMapSatellites = () => {
                 // Create content container with IDs for live updates
                 bubble.innerHTML = `
                     <button id="close-bubble" style="position: absolute; top: 8px; right: 8px; background: transparent; border: none; color: #646cff; font-size: 24px; line-height: 1; cursor: pointer; padding: 0; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;">&times;</button>
-                    <div style="font-size: 18px; font-weight: bold; margin-bottom: 10px;">${d.label}</div>
+                    <div id="bubble-title" style="font-size: 18px; font-weight: bold; margin-bottom: 10px;"></div>
                     <div style="margin-bottom: 5px;"><strong>Latitude:</strong> <span id="live-lat">--</span>°</div>
                     <div style="margin-bottom: 5px;"><strong>Longitude:</strong> <span id="live-lng">--</span>°</div>
                     <div style="margin-bottom: 5px;"><strong>Altitude:</strong> <span id="live-alt">--</span> km</div>
@@ -135,6 +131,8 @@ const useMapSatellites = () => {
                 `;
 
                 document.body.appendChild(bubble);
+                const titleEl = document.getElementById('bubble-title');
+                if (titleEl) titleEl.textContent = d.label;
 
                 // Function to update satellite data
                 const updateSatelliteData = async () => {

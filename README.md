@@ -29,14 +29,16 @@ A real-time satellite tracking application built with Electron, React, and bundl
 1. Print and assemble antenna
 2. Connect the motor pins to the Arduino, azimuth motor on pins 4,5,6,7 and elevation motor on pins 8,9,10,11
 3. Connect limit switch to pin 12
-4. Verify connections, change `sat_tracker_arduino.ino/sat_tracker_arduino.ino` if needed
+4. Verify connections, change `sat_tracker_arduino/sat_tracker_arduino.ino` if needed
 5. Install AccelStepper in your Arduino IDE
-6. Compile and upload `sat_tracker_arduino.ino/sat_tracker_arduino.ino`
+6. Compile and upload `sat_tracker_arduino/sat_tracker_arduino.ino`
 7. Antenna should attempt to home on start up
 
 ## Configuration
 
-The application is configured via [interface/config.json](interface/config.json):
+The application is configured via [interface/config.json](interface/config.json). It is read once at startup, so restart the app after editing it. Satellites added, removed or refreshed from the Settings panel are saved back to it immediately.
+
+In a packaged build, `config.json` is copied on first run to the app's user data directory (e.g. `~/.config/Satellite Tracker/` on Linux, `~/Library/Application Support/Satellite Tracker/` on macOS), and that copy is the one to edit.
 
 ```json
 {

@@ -1,20 +1,24 @@
-import { ipcRenderer, contextBridge } from 'electron'
+import { ipcRenderer, contextBridge, IpcRendererEvent } from 'electron'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Listener = (event: IpcRendererEvent, ...args: any[]) => void
 
 contextBridge.exposeInMainWorld('ipcRenderer', {
-  on(...args: Parameters<typeof ipcRenderer.on>) {
-    const [channel, listener] = args
-    return ipcRenderer.on(channel, (event, ...args) => listener(event, ...args))
+  /**
+   * Subscribes to a channel and returns a function that unsubscribes.
+   * (The listener is wrapped here, so passing it to ipcRenderer.off later would not match.)
+   */
+  on(channel: string, listener: Listener) {
+    const wrapped: Listener = (event, ...args) => listener(event, ...args)
+    ipcRenderer.on(channel, wrapped)
+    return () => {
+      ipcRenderer.off(channel, wrapped)
+    }
   },
-  off(...args: Parameters<typeof ipcRenderer.off>) {
-    const [channel, ...omit] = args
-    return ipcRenderer.off(channel, ...omit)
+  send(channel: string, ...args: unknown[]) {
+    ipcRenderer.send(channel, ...args)
   },
-  send(...args: Parameters<typeof ipcRenderer.send>) {
-    const [channel, ...omit] = args
-    return ipcRenderer.send(channel, ...omit)
-  },
-  invoke(...args: Parameters<typeof ipcRenderer.invoke>) {
-    const [channel, ...omit] = args
-    return ipcRenderer.invoke(channel, ...omit)
+  invoke(channel: string, ...args: unknown[]) {
+    return ipcRenderer.invoke(channel, ...args)
   },
 })

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Paper } from '@mui/material';
-import { PassInfo, TLEEntry } from '../../../electron/findPasses';
+import { PassInfo } from '../../../electron/findPasses';
+import { noradId, TLEEntry } from '../../../electron/tle';
 import { DateTime } from 'luxon';
 import {
     twoline2satrec,
@@ -45,7 +46,7 @@ const PolarPlot: React.FC<Props> = ({
             return;
         }
 
-        const satTLE = satelliteTLEs.find((tle) => tle.name === nextPass.satName);
+        const satTLE = satelliteTLEs.find((tle) => noradId(tle) === nextPass.satId);
         if (!satTLE) {
             setTrajectory([]);
             return;

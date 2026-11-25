@@ -19,12 +19,8 @@ const UpcomingPasses = () => {
             setSatellitePasses(passes);
         };
 
-        window.ipcRenderer.on('passes-changed', handlePassesChanged);
-
-        // Cleanup on unmount
-        return () => {
-            window.ipcRenderer.off('passes-changed', handlePassesChanged);
-        };
+        // Unsubscribe on unmount
+        return window.ipcRenderer.on('passes-changed', handlePassesChanged);
     }, [])
 
     // Filter passes based on minimum elevation
@@ -47,7 +43,7 @@ const UpcomingPasses = () => {
                                 <SatPassRow
                                     satPass={satPass}
                                     showCountdown={ind < 3}
-                                    key={ind} />
+                                    key={`${satPass.satId}-${new Date(satPass.aos).getTime()}`} />
                             )
                             : null
                         }

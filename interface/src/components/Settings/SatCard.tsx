@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { IconButton, Tooltip } from '@mui/material'
 import DeleteIcon from '@mui/icons-material/Delete'
-import { TLEEntry } from '../../../electron/findPasses'
+import { noradId, TLEEntry } from '../../../electron/tle'
 
 type Props = {
     tleEntry: TLEEntry
@@ -11,7 +11,7 @@ type Props = {
 const SatCard = ({ tleEntry, onDelete }: Props) => {
     const [deleting, setDeleting] = useState(false)
 
-    let satID = tleEntry.line1.slice(2, 7)
+    const satID = noradId(tleEntry)
     const y = parseInt(tleEntry.line1.slice(18, 20), 10);
     const d = parseFloat(tleEntry.line1.slice(20, 32));
     const year = y < 57 ? 2000 + y : 1900 + y;
@@ -22,7 +22,7 @@ const SatCard = ({ tleEntry, onDelete }: Props) => {
     const handleDelete = async () => {
         setDeleting(true)
         try {
-            const result = await window.ipcRenderer.invoke('delete-satellite', tleEntry.name)
+            const result = await window.ipcRenderer.invoke('delete-satellite', satID)
             if (result.success) {
                 onDelete()
             }

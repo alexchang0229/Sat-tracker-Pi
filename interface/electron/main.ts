@@ -3,32 +3,11 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { connectSerial, disconnectSerial, listSerialPorts } from './serialControl';
-import { readFileSync } from 'fs';
-import { join } from 'path';
-import { upcomingPasses, TLEEntry } from './findPasses';
-import { scheduleNextPass } from './takePass';
+import { upcomingPasses } from './findPasses';
+import { isTracking, scheduleNextPass } from './takePass';
 import { currentTime } from './timeUtils';
-import { addSatellite, getSatellites, saveConfig, updateAllTLEs, deleteSatellite } from './satelliteManager';
-
-export interface TimeConfig {
-  useSimulatedTime: boolean;
-  simulatedStartDate: string;
-  simulatedTimeSpeed: number;
-}
-
-export interface StationConfig {
-  name: string;
-  lat: number;
-  lon: number;
-  height: number;
-  minElevation: number;
-}
-
-export interface ConfigData {
-  time: TimeConfig;
-  station: StationConfig;
-  satTLEs: TLEEntry[];
-}
+import { readConfigs, saveConfig } from './config';
+import { addSatellite, getSatellites, updateAllTLEs, deleteSatellite } from './satelliteManager';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -52,8 +31,11 @@ function createWindow() {
     icon: path.join(process.env.VITE_PUBLIC, 'satellite_antenna.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.mjs'),
-      nodeIntegration: true,
     },
+  });
+
+  win.on('closed', () => {
+    win = null;
   });
 
   if (VITE_DEV_SERVER_URL) {
@@ -64,11 +46,8 @@ function createWindow() {
 }
 
 app.on('window-all-closed', () => {
-  // Save satellite cache to config.json before quitting
-  saveConfig();
   if (process.platform !== 'darwin') {
     app.quit();
-    win = null;
   }
 });
 
@@ -77,16 +56,6 @@ app.on('activate', () => {
     createWindow();
   }
 });
-
-export function readConfigs(): ConfigData {
-  // In production, config.json is in extraResources (process.resourcesPath)
-  // In development, it's in the interface directory
-  const filePath = app.isPackaged
-    ? join(process.resourcesPath, 'config.json')
-    : join(__dirname, '../config.json');
-  const configData = JSON.parse(readFileSync(filePath, 'utf-8')) as ConfigData;
-  return configData;
-}
 
 /**
  * Broadcasts updated satellites to all renderer processes
@@ -107,18 +76,23 @@ export async function broadcastPassesChanged() {
   console.log('Broadcast passes-changed event with', passes.length, 'passes');
 }
 
-// Re-export currentTime for use in other modules
-export { currentTime };
+/**
+ * Persists, broadcasts and reschedules after the satellite list changes.
+ * A pass being tracked is left to finish; the next one is picked at its LOS.
+ */
+async function onSatellitesChanged() {
+  saveConfig();
+  broadcastSatellitesChanged();
+  await broadcastPassesChanged();
+  if (!isTracking()) {
+    await scheduleNextPass();
+  }
+}
 
 app.whenReady().then(() => {
   createWindow();
   ipcMain.handle('get-config', async () => {
-    const config = readConfigs();
-    // Return config with in-memory satellites instead of file satellites
-    return {
-      ...config,
-      satTLEs: getSatellites()
-    };
+    return readConfigs();
   });
   ipcMain.handle('upcoming-passes', async () => {
     const satellites = getSatellites();
@@ -136,13 +110,19 @@ app.whenReady().then(() => {
     return currentTime().toISO();
   });
   ipcMain.handle('add-satellite', async (_event, satelliteId: string) => {
-    return await addSatellite(satelliteId);
+    const result = await addSatellite(satelliteId);
+    if (result.success) await onSatellitesChanged();
+    return result;
   });
   ipcMain.handle('update-all-tles', async () => {
-    return await updateAllTLEs();
+    const result = await updateAllTLEs();
+    if (result.updated > 0) await onSatellitesChanged();
+    return result;
   });
-  ipcMain.handle('delete-satellite', async (_event, satelliteName: string) => {
-    return await deleteSatellite(satelliteName);
+  ipcMain.handle('delete-satellite', async (_event, satelliteId: string) => {
+    const result = deleteSatellite(satelliteId);
+    if (result.success) await onSatellitesChanged();
+    return result;
   });
   ipcMain.handle('save-config', async () => {
     saveConfig();

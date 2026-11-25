@@ -90,7 +90,6 @@ function sunPosAt(dt: Date): [number, number] {
 const WorldMap: React.FC = () => {
     const globeRef = useRef<GlobeMethods | undefined>(undefined);
     const globeContainerRef = useRef<HTMLDivElement | null>(null);
-    let montreal = { lat: 45.5017, lng: -73.5673, label: "Montreal" }; // Montreal coords
 
     const { width, height } = useResizeMap({ globeContainerRef });
     const { pathProps, satLabelProps, satTLEs } = useMapSatellites();
@@ -141,15 +140,15 @@ const WorldMap: React.FC = () => {
             setUpcomingPasses(passes);
         };
 
-        window.ipcRenderer.on('passes-changed', handlePassesChanged);
-
-        return () => {
-            window.ipcRenderer.off('passes-changed', handlePassesChanged);
-        };
+        return window.ipcRenderer.on('passes-changed', handlePassesChanged);
     }, []);
 
     // Get next pass (first in the list or currently active)
     const nextPass = upcomingPasses.length > 0 ? upcomingPasses[0] : null;
+
+    const stationLabels = config
+        ? [{ lat: config.station.lat, lng: config.station.lon, label: config.station.name }]
+        : [];
 
     // Update globe rotation on zoom
     const handleZoom = useCallback(({ lat, lng }: { lat: number, lng: number }) => {
@@ -167,7 +166,7 @@ const WorldMap: React.FC = () => {
                 ref={globeRef}
                 {...pathProps}
                 {...satLabelProps}
-                labelsData={[montreal]}
+                labelsData={stationLabels}
                 labelsTransitionDuration={0}
                 globeMaterial={globeMaterial}
                 backgroundImageUrl="./night-sky.png"

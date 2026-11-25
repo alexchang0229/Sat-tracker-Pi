@@ -1,6 +1,6 @@
 import { Modal, Paper, Button } from '@mui/material'
 import React, { useEffect, useState } from 'react'
-import { TLEEntry } from '../../../electron/findPasses'
+import { noradId, TLEEntry } from '../../../electron/tle'
 import SerialPortSelect from './SerialPortSelect'
 import SatCard from './SatCard'
 import AddSatellite from './AddSatellite'
@@ -74,7 +74,7 @@ const Settings = ({ isSerialConnected, isSettingsOpen, setIsSettingsOpen }: Prop
                     </thead>
                     <tbody>
                         {tleStrings.length
-                            ? tleStrings.map((tle) => <SatCard key={tle.line1} tleEntry={tle} onDelete={loadConfig} />)
+                            ? tleStrings.map((tle) => <SatCard key={noradId(tle)} tleEntry={tle} onDelete={loadConfig} />)
                             : null
                         }
                     </tbody>

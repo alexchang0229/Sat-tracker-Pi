@@ -11,7 +11,7 @@ function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
 
   useEffect(() => {
-    window.ipcRenderer.on("serial-changed", (event, status) => {
+    return window.ipcRenderer.on("serial-changed", (_event, status) => {
       setIsSerialConnected(status)
     })
   }, [])

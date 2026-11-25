@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import { readConfigs } from './main';
+import { readConfigs } from './config';
 
 // Time simulation state - initialized on first call
 let startRealTime: DateTime | null = null;

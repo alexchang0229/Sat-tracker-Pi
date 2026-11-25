@@ -8,13 +8,11 @@ import {
     ecfToLookAngles,
     SatRec,
 } from "satellite.js";
-import { currentTime, readConfigs } from "./main";
+import { readConfigs } from "./config";
+import { currentTime } from "./timeUtils";
+import { noradId, TLEEntry } from "./tle";
 
-export interface TLEEntry {
-    name: string;
-    line1: string;
-    line2: string;
-}
+export type { TLEEntry };
 
 export async function upcomingPasses(tleData: TLEEntry[]) {
     const now = currentTime().toJSDate();
@@ -25,9 +23,7 @@ export async function upcomingPasses(tleData: TLEEntry[]) {
 
     for (const sat of tleData) {
         const passes: PassInfo[] = await findPasses(
-            sat.name,
-            sat.line1,
-            sat.line2,
+            sat,
             station.lat,
             station.lon,
             station.height,
@@ -36,7 +32,7 @@ export async function upcomingPasses(tleData: TLEEntry[]) {
         );
 
         if (passes.length === 0) {
-            console.log("No passes in next 24 hours.");
+            console.log(`No passes for ${sat.name} in next 24 hours.`);
             continue;
         }
 
@@ -46,6 +42,7 @@ export async function upcomingPasses(tleData: TLEEntry[]) {
 }
 
 export interface PassInfo {
+    satId: string;         // NORAD catalog number
     satName: string;       // Satellite name
     aos: Date;             // Acquisition of Signal (rise)
     maxElevTime: Date;     // Time of maximum elevation (coarse ~1 min)
@@ -55,16 +52,14 @@ export interface PassInfo {
 }
 
 export async function findPasses(
-    satName: string,
-    tleLine1: string,
-    tleLine2: string,
+    sat: TLEEntry,
     latDeg: number,
     lonDeg: number,
     heightM: number,
     startDate: Date,
     maxSearchMs: number,
 ): Promise<PassInfo[]> {
-    const satrec: SatRec = twoline2satrec(tleLine1, tleLine2);
+    const satrec: SatRec = twoline2satrec(sat.line1, sat.line2);
     const config = readConfigs();
     const observer = {
         latitude: degreesToRadians(latDeg),
@@ -128,13 +123,14 @@ export async function findPasses(
         if (aosApprox && prevElev > 0 && elev <= 0) {
             const losApprox = new Date(t);
 
-            // refine AOS and LOS to 1 sec
+            // refine AOS and LOS to 1 sec; each crossing lies in the coarse step before its first sample
             const aos = refineTime(new Date(aosApprox.getTime() - coarseStepMs), aosApprox, true);
-            const los = refineTime(losApprox, new Date(losApprox.getTime() + coarseStepMs), false);
+            const los = refineTime(new Date(losApprox.getTime() - coarseStepMs), losApprox, false);
             const duration = (los.getTime() - aos.getTime()) / 1000;
             if (maxElev > config.station.minElevation) {
                 passes.push({
-                    satName,
+                    satId: noradId(sat),
+                    satName: sat.name,
                     aos,
                     maxElevTime: maxElevTime!,
                     maxElevation: maxElev,
