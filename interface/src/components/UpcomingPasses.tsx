@@ -1,55 +1,30 @@
-import { Paper } from '@mui/material'
-import React, { useEffect, useState } from 'react'
 import SatPassRow from './SatPassRow'
 import { PassInfo } from '../../electron/findPasses'
 
+type Props = {
+    passes: PassInfo[]
+}
 
-const UpcomingPasses = () => {
-    const [satellitePasses, setSatellitePasses] = useState<PassInfo[]>([])
-
-    useEffect(() => {
-        // Initial fetch
-        window.ipcRenderer.invoke('upcoming-passes').then((passes) => {
-            setSatellitePasses(passes)
-        })
-
-        // Listen for passes-changed events from main process
-        const handlePassesChanged = (_event: any, passes: any[]) => {
-            console.log('Received passes-changed event with', passes.length, 'passes');
-            setSatellitePasses(passes);
-        };
-
-        // Unsubscribe on unmount
-        return window.ipcRenderer.on('passes-changed', handlePassesChanged);
-    }, [])
-
-    // Filter passes based on minimum elevation
-
+const UpcomingPasses = ({ passes }: Props) => {
     return (
-        <div className='absolute top-4 left-4 w-72 text-white z-10'>
-            <h2 className='text-lg font-medium'>Upcoming Passes</h2>
-            <Paper className="overflow-auto max-h-60 p-2" style={{ backgroundColor: "#242424" }}>
-                <table className='w-full'>
-                    <thead>
-                        <tr className='p-1.5'>
-                            <th>Satellite</th>
-                            <th className="text-center">AOS</th>
-                            <th className="text-center">LOS</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {satellitePasses.length
-                            ? satellitePasses.map((satPass, ind) =>
-                                <SatPassRow
-                                    satPass={satPass}
-                                    showCountdown={ind < 3}
-                                    key={`${satPass.satId}-${new Date(satPass.aos).getTime()}`} />
-                            )
-                            : null
-                        }
-                    </tbody>
-                </table>
-            </Paper>
+        <div className="flex-1 min-h-0 overflow-auto">
+            <table className='w-full text-lg'>
+                <thead className='sticky top-0 bg-[#1e1e1e]'>
+                    <tr className='p-1.5'>
+                        <th className="text-left">Satellite</th>
+                        <th className="text-center">AOS</th>
+                        <th className="text-center">LOS</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {passes.map((satPass, ind) =>
+                        <SatPassRow
+                            satPass={satPass}
+                            showCountdown={ind < 3}
+                            key={`${satPass.satId}-${new Date(satPass.aos).getTime()}`} />
+                    )}
+                </tbody>
+            </table>
         </div>
     )
 }

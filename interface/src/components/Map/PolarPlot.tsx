@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Paper } from '@mui/material';
 import { PassInfo } from '../../../electron/findPasses';
 import { noradId, TLEEntry } from '../../../electron/tle';
 import { DateTime } from 'luxon';
@@ -20,6 +19,7 @@ type Props = {
     stationLon: number;
     stationHeight: number;
     currentTime: DateTime;
+    size?: number;
 };
 
 interface TrajectoryPoint {
@@ -35,6 +35,7 @@ const PolarPlot: React.FC<Props> = ({
     stationLon,
     stationHeight,
     currentTime,
+    size = 200,
 }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [trajectory, setTrajectory] = useState<TrajectoryPoint[]>([]);
@@ -93,7 +94,6 @@ const PolarPlot: React.FC<Props> = ({
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        const size = 200;
         const centerX = size / 2;
         const centerY = size / 2;
         const maxRadius = size / 2 - 20;
@@ -117,7 +117,7 @@ const PolarPlot: React.FC<Props> = ({
             // Label elevation
             if (el > 0) {
                 ctx.fillStyle = '#888';
-                ctx.font = '10px monospace';
+                ctx.font = '12px monospace';
                 ctx.fillText(`${el}°`, centerX + radius + 3, centerY);
             }
         }
@@ -135,11 +135,11 @@ const PolarPlot: React.FC<Props> = ({
 
         // Label cardinal directions
         ctx.fillStyle = '#aaa';
-        ctx.font = '12px monospace';
-        ctx.fillText('N', centerX - 6, centerY - maxRadius - 5);
-        ctx.fillText('E', centerX + maxRadius + 5, centerY + 4);
-        ctx.fillText('S', centerX - 6, centerY + maxRadius + 15);
-        ctx.fillText('W', centerX - maxRadius - 15, centerY + 4);
+        ctx.font = '15px monospace';
+        ctx.fillText('N', centerX - 5, centerY - maxRadius - 5);
+        ctx.fillText('E', centerX + maxRadius + 4, centerY + 5);
+        ctx.fillText('S', centerX - 5, centerY + maxRadius + 16);
+        ctx.fillText('W', centerX - maxRadius - 14, centerY + 5);
 
         if (trajectory.length === 0) return;
 
@@ -208,20 +208,13 @@ const PolarPlot: React.FC<Props> = ({
                 ctx.stroke();
             }
         }
-    }, [trajectory, currentTime, nextPass]);
+    }, [trajectory, currentTime, nextPass, size]);
 
     if (!nextPass) {
         return null;
     }
 
-    return (
-        <div className="absolute bottom-4 left-4 z-10">
-            <Paper style={{ backgroundColor: '#242424', padding: '8px' }}>
-                <div className="text-white text-sm mb-1 font-medium">{nextPass.satName}</div>
-                <canvas ref={canvasRef} width={200} height={200} />
-            </Paper>
-        </div>
-    );
+    return <canvas ref={canvasRef} width={size} height={size} className="block mx-auto" />;
 };
 
 export default PolarPlot;

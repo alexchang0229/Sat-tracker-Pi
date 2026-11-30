@@ -3,8 +3,6 @@ import Globe, { GlobeMethods } from "react-globe.gl";
 import useResizeMap from "./useResizeMap";
 import useMapSatellites from "./useMapSatellites";
 import TimeDisplay from "./TimeDisplay";
-import PolarPlot from "./PolarPlot";
-import { PassInfo } from "../../../electron/findPasses";
 import { useCurrentTime } from "../../hooks/useCurrentTime";
 import { TextureLoader, ShaderMaterial, Vector2 } from "three";
 
@@ -92,10 +90,9 @@ const WorldMap: React.FC = () => {
     const globeContainerRef = useRef<HTMLDivElement | null>(null);
 
     const { width, height } = useResizeMap({ globeContainerRef });
-    const { pathProps, satLabelProps, satTLEs } = useMapSatellites();
+    const { pathProps, satLabelProps } = useMapSatellites();
     const currentTime = useCurrentTime();
 
-    const [upcomingPasses, setUpcomingPasses] = useState<PassInfo[]>([]);
     const [config, setConfig] = useState<any>(null);
     const [globeMaterial, setGlobeMaterial] = useState<ShaderMaterial | undefined>();
 
@@ -126,25 +123,12 @@ const WorldMap: React.FC = () => {
         }
     }, [currentTime, globeMaterial]);
 
-    // Fetch upcoming passes and config
+    // Fetch config (for the station label)
     useEffect(() => {
-        window.ipcRenderer.invoke('upcoming-passes').then((passes) => {
-            setUpcomingPasses(passes);
-        });
-
         window.ipcRenderer.invoke('get-config').then((cfg) => {
             setConfig(cfg);
         });
-
-        const handlePassesChanged = (_event: any, passes: PassInfo[]) => {
-            setUpcomingPasses(passes);
-        };
-
-        return window.ipcRenderer.on('passes-changed', handlePassesChanged);
     }, []);
-
-    // Get next pass (first in the list or currently active)
-    const nextPass = upcomingPasses.length > 0 ? upcomingPasses[0] : null;
 
     const stationLabels = config
         ? [{ lat: config.station.lat, lng: config.station.lon, label: config.station.name }]
@@ -160,7 +144,7 @@ const WorldMap: React.FC = () => {
     return (
         <div
             ref={globeContainerRef}
-            className="ml-auto h-lvh w-lvw"
+            className="relative h-full flex-1 min-w-0 overflow-hidden"
         >
             <Globe
                 ref={globeRef}
@@ -178,16 +162,6 @@ const WorldMap: React.FC = () => {
                 onZoom={handleZoom}
             />
             <TimeDisplay />
-            {config && (
-                <PolarPlot
-                    nextPass={nextPass}
-                    satelliteTLEs={satTLEs}
-                    stationLat={config.station.lat}
-                    stationLon={config.station.lon}
-                    stationHeight={config.station.height}
-                    currentTime={currentTime}
-                />
-            )}
         </div>
     );
 };

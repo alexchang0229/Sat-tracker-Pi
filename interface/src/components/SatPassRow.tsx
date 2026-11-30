@@ -62,11 +62,11 @@ const SatPassRow = ({ satPass, showCountdown = false }: Props) => {
             <td>{satPass.satName}</td>
             <td className="text-center">
                 <div>{aosStr}</div>
-                {showCountdown && <div className="text-xs text-gray-400">{aosCountdown}</div>}
+                {showCountdown && <div className="text-sm text-gray-400">{aosCountdown}</div>}
             </td>
             <td className="text-center">
                 <div>{losStr}</div>
-                {showCountdown && <div className="text-xs text-gray-400">{losCountdown}</div>}
+                {showCountdown && <div className="text-sm text-gray-400">{losCountdown}</div>}
             </td>
         </tr>
     )

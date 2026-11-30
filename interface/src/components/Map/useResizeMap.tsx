@@ -4,21 +4,26 @@ type Props = {
     globeContainerRef: React.RefObject<HTMLDivElement | null>;
 }
 
+// Tracks the size of the globe's container (not the window), so the globe
+// fills whatever space the layout gives it next to the side panel.
 const useResizeMap = ({
     globeContainerRef
 }: Props) => {
-    const [width, setWidth] = useState(globeContainerRef.current?.offsetWidth);
-    const [height, setHeight] = useState(globeContainerRef.current?.offsetHeight);
+    const [width, setWidth] = useState<number | undefined>(undefined);
+    const [height, setHeight] = useState<number | undefined>(undefined);
     useEffect(() => {
+        const el = globeContainerRef.current;
+        if (!el) return;
 
-        function handleResize() {
-            if (globeContainerRef.current) {
-                setWidth(globeContainerRef.current.offsetWidth);
-                setHeight(globeContainerRef.current.offsetHeight);
-            }
-        }
-        window.addEventListener("resize", handleResize);
-        return () => window.removeEventListener("resize", handleResize);
+        const update = () => {
+            setWidth(el.clientWidth);
+            setHeight(el.clientHeight);
+        };
+        update();
+
+        const observer = new ResizeObserver(update);
+        observer.observe(el);
+        return () => observer.disconnect();
     }, []);
     return { width, height };
 }
